@@ -25,6 +25,17 @@ output as follows on the standard output stream:
     Monte Carlo value for Pi is 3.169834647 (error 0.90 percent).
     Serial correlation coefficient is 0.004249 (totally uncorrelated = 0.0).
 
+Fewer than six input bytes is an insufficient-input error for the Monte
+Carlo estimate. The program prints an `Input too short` error message to
+stderr with the number of bytes read. It still reports any available
+statistics and exits successfully if the input was read successfully.
+Empty input produces no statistics.
+
+Serial correlation needs at least two samples with nonzero variance.
+The chi-square statistic is computed for any nonempty input, while
+the probability is reported only when the expected count is at least
+five per bin. CSV uses `NA` for unavailable values.
+
 The values calculated are as follows:
 
 #### Entropy

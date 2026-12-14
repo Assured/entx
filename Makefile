@@ -33,16 +33,17 @@ $(BUILD_DIR)/ent.o: src/randtest.h
 $(BUILD_DIR)/randtest.o: src/randtest.h
 
 DISTFILES = Makefile ent.sha256 src/ent.c src/ent.html src/entest.mas \
-		src/randtest.c src/randtest.h \
+		src/randtest.c src/randtest.h tools/check-short-input.sh \
 		src/chisq.c src/figures
 
 DISTNAME = ent-$(VERSION)
 
 dist:
 	rm -rf $(DISTNAME)
-	mkdir -p $(DISTNAME)/src
-	cp -pr $(filter-out src/%,$(DISTFILES)) $(DISTNAME)
+	mkdir -p $(DISTNAME)/src $(DISTNAME)/tools
+	cp -pr $(filter-out src/% tools/%,$(DISTFILES)) $(DISTNAME)
 	cp -pr $(filter src/%,$(DISTFILES)) $(DISTNAME)/src
+	cp -pr $(filter tools/%,$(DISTFILES)) $(DISTNAME)/tools
 	tar cfvz $(DISTNAME).tar.gz $(DISTNAME)
 	rm -rf $(DISTNAME)
 
@@ -90,8 +91,9 @@ check: $(PROGRAM)
 		if [ "$$status" -ne 0 ]; then \
 			echo '** ent: Regression test failed. **' >&2; \
 			exit "$$status"; \
-		fi; \
-		echo 'All tests passed.'
+		fi
+	@sh tools/check-short-input.sh ./$(PROGRAM)
+	@echo 'All tests passed.'
 
 format:
 	$(CLANG_FORMAT) -i $(SOURCES) $(wildcard src/*.h)

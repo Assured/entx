@@ -125,13 +125,22 @@ void rt_end(double *r_ent, double *r_chisq, double *r_mean,
             double *r_montepicalc, double *r_scc) {
     const size_t bins = binary ? 2 : 256;
 
+    if (totalc == 0) {
+        *r_ent = NAN;
+        *r_chisq = NAN;
+        *r_mean = NAN;
+        *r_montepicalc = NAN;
+        *r_scc = NAN;
+        return;
+    }
+
     /* Complete calculation of serial correlation coefficient */
 
     scct1 = scct1 + scclast * sccu0;
     scct2 = scct2 * scct2;
     scc = totalc * scct3 - scct2;
-    if (scc == 0.0) {
-        scc = -100000;
+    if (totalc < 2 || scc == 0.0) {
+        scc = NAN;
     } else {
         scc = (totalc * scct1 - scct2) / scc;
     }
@@ -163,7 +172,7 @@ void rt_end(double *r_ent, double *r_chisq, double *r_mean,
     /* Calculate Monte Carlo value for PI from percentage of hits
        within the circle */
 
-    montepi = 4.0 * (((double)inmont) / mcount);
+    montepi = mcount == 0 ? NAN : 4.0 * ((double)inmont / mcount);
 
     /* Return results through arguments */
 
