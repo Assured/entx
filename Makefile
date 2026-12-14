@@ -10,6 +10,7 @@ CPPFLAGS += -D_XOPEN_SOURCE=700 -DVERSION=\"$(VERSION)\"
 BUILD_DIR = build
 PROGRAM = $(BUILD_DIR)/ent
 LIBRARY = $(BUILD_DIR)/libentx.a
+NUMERIC_TEST = $(BUILD_DIR)/check-numeric
 LIBRARY_OBJECT_NAMES = randtest.o chisq.o
 OBJECT_NAMES = ent.o $(LIBRARY_OBJECT_NAMES)
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(OBJECT_NAMES))
@@ -40,7 +41,7 @@ $(BUILD_DIR):
 $(OBJECTS): src/randtest.h
 
 DISTFILES = Makefile ent.sha256 src/ent.c src/ent.html src/entest.mas \
-		src/randtest.c src/randtest.h tools/check-short-input.sh \
+		src/randtest.c src/randtest.h tools/check-cli.sh tools/check-numeric.c \
 		src/chisq.c src/figures
 
 DISTNAME = ent-$(VERSION)
@@ -60,14 +61,16 @@ zip:
 
 TESTFILE = src/figures/entitle.png
 
-.PHONY: dist zip check verify-checksum lint lint-clang-tidy lint-cppcheck format clean help
+.PHONY: dist zip check check-numeric check-cli verify-checksum lint lint-clang-tidy lint-cppcheck format clean help
 
 help:
 	@printf '%s\n' \
 		'make                 Build build/ent (default)' \
 		'make ent             Build build/ent and its static library' \
 		'make library         Build build/libentx.a' \
-		'make check           Run the regression tests' \
+		'make check           Run numeric and CLI tests' \
+		'make check-numeric   Test the library statistics' \
+		'make check-cli       Test the command-line output' \
 		'make verify-checksum Compare build/ent with the baseline SHA-256' \
 		'make format          Format C sources and headers' \
 		'make lint            Run clang-tidy and cppcheck' \
@@ -85,26 +88,20 @@ verify-checksum: $(PROGRAM)
 		shasum -a 256 -c ../ent.sha256; \
 	fi
 
-check: $(PROGRAM)
-	./$(PROGRAM) $(TESTFILE) >$(BUILD_DIR)/entest.bak
-	./$(PROGRAM) -c $(TESTFILE) >>$(BUILD_DIR)/entest.bak
-	./$(PROGRAM) -b $(TESTFILE) >>$(BUILD_DIR)/entest.bak
-	./$(PROGRAM) -bc $(TESTFILE) >>$(BUILD_DIR)/entest.bak
-	./$(PROGRAM) -t $(TESTFILE) >>$(BUILD_DIR)/entest.bak
-	./$(PROGRAM) -ct $(TESTFILE) >>$(BUILD_DIR)/entest.bak
-	./$(PROGRAM) -bt $(TESTFILE) >>$(BUILD_DIR)/entest.bak
-	./$(PROGRAM) -bct $(TESTFILE) >>$(BUILD_DIR)/entest.bak
-	@status=0; diff src/entest.mas $(BUILD_DIR)/entest.bak || status=$$?; \
-		rm -f $(BUILD_DIR)/entest.bak || exit $$?; \
-		if [ "$$status" -ne 0 ]; then \
-			echo '** ent: Regression test failed. **' >&2; \
-			exit "$$status"; \
-		fi
-	@sh tools/check-short-input.sh ./$(PROGRAM)
+$(NUMERIC_TEST): tools/check-numeric.c src/randtest.h $(LIBRARY)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Isrc $< $(LIBRARY) -o $@ -lm
+
+check: check-numeric check-cli
 	@echo 'All tests passed.'
 
+check-numeric: $(NUMERIC_TEST)
+	./$(NUMERIC_TEST)
+
+check-cli: $(PROGRAM)
+	@sh tools/check-cli.sh ./$(PROGRAM) $(TESTFILE) src/entest.mas
+
 format:
-	$(CLANG_FORMAT) -i $(SOURCES) $(wildcard src/*.h)
+	$(CLANG_FORMAT) -i $(SOURCES) $(wildcard src/*.h) tools/check-numeric.c
 
 lint:
 	$(MAKE) -k lint-clang-tidy lint-cppcheck
@@ -118,7 +115,7 @@ lint-cppcheck:
 		$(CPPFLAGS) $(SOURCES)
 
 clean:
-	rm -f $(OBJECTS) $(LIBRARY) $(PROGRAM) $(BUILD_DIR)/entest.bak \
+	rm -f $(OBJECTS) $(LIBRARY) $(PROGRAM) $(NUMERIC_TEST) $(BUILD_DIR)/entest.bak \
 		$(OBJECT_NAMES) ent $(addprefix src/,$(OBJECT_NAMES)) src/ent \
 		$(BUILD_DIR)/iso8859.o iso8859.o src/iso8859.o \
 		$(DISTNAME) $(DISTNAME).tar.gz random.zip
