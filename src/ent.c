@@ -140,7 +140,8 @@ int main(int argc, char *argv[])
               help();
               return 2;
            }
-           if ((fp = fopen(argv[optind], "rb")) == NULL) {
+           fp = fopen(argv[optind], "rb");
+           if (fp == NULL) {
               printf("Cannot open file %s\n", argv[optind]);
               return 2;
            }
@@ -194,7 +195,13 @@ int main(int argc, char *argv[])
                 ob >>= 1;
             }
            } else {
-               ccount[ocb]++;         /* Update counter for this bin */
+               const size_t index = ocb;
+               if (index >= sizeof ccount / sizeof ccount[0]) {
+                   fprintf(stderr, "Input value outside byte histogram.\n");
+                   fclose(fp);
+                   return 2;
+               }
+               ccount[index]++;
            }
            rt_add(&ocb, 1);
         }
