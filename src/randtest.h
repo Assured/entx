@@ -1,7 +1,14 @@
 
 /*  Random test function prototypes  */
 
-extern void rt_init(int binmode);
-extern void rt_add(void *buf, int bufl);
-extern void rt_end(double *r_ent, double *r_chisq, double *r_mean,
-                   double *r_montepicalc, double *r_scc);
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+// Reset the accumulated statistics and select the input mode.
+void rt_init(bool binmode);
+// Accumulate statistics for the given input bytes.
+void rt_add(const uint8_t *buf, size_t bufl);
+// Finalize and return the accumulated statistics.
+void rt_end(double *r_ent, double *r_chisq, double *r_mean,
+            double *r_montepicalc, double *r_scc);

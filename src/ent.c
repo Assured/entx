@@ -23,6 +23,9 @@
 
 */
 
+#include <stdbool.h>
+#include <stdint.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -37,16 +40,14 @@
 #include "iso8859.h"
 #include "randtest.h"
 
-#define FALSE 0
-#define TRUE 1
-
 #ifdef M_PI
 #define PI M_PI
 #else
 #define PI 3.14159265358979323846
 #endif
 
-extern double pochisq(const double ax, const int df);
+// Return the upper-tail chi-square probability for the given degrees of freedom.
+extern double pochisq(double ax, uint32_t df);
 
 /*  HELP  --  Print information on how to call  */
 
@@ -69,7 +70,7 @@ static void help(void) {
 #ifdef _WIN32
 static int optind = 1;
 
-static int getopt(int argc, char *argv[], char *opts) {
+static int getopt(int argc, char *argv[], const char *opts) {
     static char *opp = NULL;
     int o;
 
@@ -94,33 +95,34 @@ static int getopt(int argc, char *argv[], char *opts) {
 /*  Main program  */
 
 int main(int argc, char *argv[]) {
-    int i, oc, opt;
-    long ccount[256]; /* Bins to count occurrences of values */
-    long totalc = 0;  /* Total character count */
-    char *samp;
+    int oc;               // fgetc must represent every byte and EOF.
+    int opt;              // getopt returns an option character or -1.
+    uint64_t ccount[256]; // Occurrences per byte or bit value.
+    uint64_t totalc = 0;  // Total bytes or bits counted.
+    const char *samp;
     double montepi, chip, scc, ent, mean, chisq;
     FILE *fp = stdin;
-    int counts = FALSE, /* Print character counts */
-        fold = FALSE,   /* Fold upper to lower */
-        binary = FALSE, /* Treat input as a bitstream */
-        terse = FALSE;  /* Terse (CSV format) output */
+    bool counts = false; // Print character counts.
+    bool fold = false;   // Fold upper to lower.
+    bool binary = false; // Treat input as a bitstream.
+    bool terse = false;  // Print CSV.
 
     while ((opt = getopt(argc, argv, "bcftuv?BCFTUV")) != -1) {
         switch (toISOlower(opt)) {
         case 'b':
-            binary = TRUE;
+            binary = true;
             break;
 
         case 'c':
-            counts = TRUE;
+            counts = true;
             break;
 
         case 'f':
-            fold = TRUE;
+            fold = true;
             break;
 
         case 't':
-            terse = TRUE;
+            terse = true;
             break;
 
         case '?':
@@ -175,18 +177,23 @@ int main(int argc, char *argv[]) {
     /* Scan input file and count character occurrences */
 
     while ((oc = fgetc(fp)) != EOF) {
-        unsigned char ocb;
+        uint8_t ocb;
 
         if (fold && isISOalpha(oc) && isISOupper(oc)) {
             oc = toISOlower(oc);
         }
-        ocb = (unsigned char)oc;
-        totalc += binary ? 8 : 1;
+        ocb = (uint8_t)oc;
+        const uint8_t samples = binary ? 8 : 1;
+        if (totalc > UINT64_MAX - samples) {
+            fprintf(stderr, "Input exceeds the sample counter range.\n");
+            fclose(fp);
+            return 2;
+        }
+        totalc += samples;
         if (binary) {
-            int b;
-            unsigned char ob = ocb;
+            uint8_t ob = ocb;
 
-            for (b = 0; b < 8; b++) {
+            for (uint8_t b = 0; b < 8; b++) {
                 ccount[ob & 1]++;
                 ob >>= 1;
             }
@@ -211,8 +218,8 @@ int main(int argc, char *argv[]) {
         printf("0,File-%ss,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-"
                "Correlation\n",
                binary ? "bit" : "byte");
-        printf("1,%ld,%f,%f,%f,%f,%f\n", totalc, ent, chisq, mean, montepi,
-               scc);
+        printf("1,%" PRIu64 ",%f,%f,%f,%f,%f\n", totalc, ent, chisq, mean,
+               montepi, scc);
     }
 
     /* Calculate probability of observed distribution occurring from
@@ -228,13 +235,13 @@ int main(int argc, char *argv[]) {
         } else {
             printf("Value Char Occurrences Fraction\n");
         }
-        for (i = 0; i < (binary ? 2 : 256); i++) {
+        for (size_t i = 0; i < (binary ? 2U : 256U); i++) {
             if (terse) {
-                printf("3,%d,%ld,%f\n", i, ccount[i],
+                printf("3,%zu,%" PRIu64 ",%f\n", i, ccount[i],
                        ((double)ccount[i] / totalc));
             } else {
                 if (ccount[i] > 0) {
-                    printf("%3d   %c   %10ld   %f\n", i,
+                    printf("%3zu   %c   %10" PRIu64 "   %f\n", i,
                            /* The following expression shows ISO 8859-1
                           Latin1 characters and blanks out other codes.
                           The test for ISO space replaces the ISO
@@ -243,13 +250,13 @@ int main(int argc, char *argv[]) {
                           properly even when the font doesn't contain
                           that character, which is the case with many
                           X fonts. */
-                           (!isISOprint(i) || isISOspace(i)) ? ' ' : i,
+                           (!isISOprint(i) || isISOspace(i)) ? ' ' : (int)i,
                            ccount[i], ((double)ccount[i] / totalc));
                 }
             }
         }
         if (!terse) {
-            printf("\nTotal:    %10ld   %f\n\n", totalc, 1.0);
+            printf("\nTotal:    %10" PRIu64 "   %f\n\n", totalc, 1.0);
         }
     }
 
@@ -259,11 +266,12 @@ int main(int argc, char *argv[]) {
         printf("Entropy = %f bits per %s.\n", ent, samp);
         printf("\nOptimum compression would reduce the size\n");
         printf(
-            "of this %ld %s file by %d percent.\n\n", totalc, samp,
-            (short)((100 * ((binary ? 1 : 8) - ent) / (binary ? 1.0 : 8.0))));
-        printf(
-            "Chi square distribution for %ld samples is %1.2f, and randomly\n",
-            totalc, chisq);
+            "of this %" PRIu64 " %s file by %" PRId16 " percent.\n\n", totalc,
+            samp,
+            (int16_t)((100 * ((binary ? 1 : 8) - ent) / (binary ? 1.0 : 8.0))));
+        printf("Chi square distribution for %" PRIu64
+               " samples is %1.2f, and randomly\n",
+               totalc, chisq);
         if (chip < 0.0001) {
             printf("would exceed this value less than 0.01 percent of the "
                    "times.\n\n");
