@@ -9,7 +9,9 @@ CPPFLAGS += -D_XOPEN_SOURCE=700 -DVERSION=\"$(VERSION)\"
 
 BUILD_DIR = build
 PROGRAM = $(BUILD_DIR)/ent
-OBJECT_NAMES = ent.o randtest.o chisq.o
+LIBRARY = $(BUILD_DIR)/libentx.a
+LIBRARY_OBJECT_NAMES = randtest.o chisq.o
+OBJECT_NAMES = ent.o $(LIBRARY_OBJECT_NAMES)
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(OBJECT_NAMES))
 SOURCES = $(addprefix src/,$(OBJECT_NAMES:.o=.c))
 
@@ -20,8 +22,14 @@ CPPCHECK ?= cppcheck
 .PHONY: ent
 ent: $(PROGRAM)
 
-$(PROGRAM): $(OBJECTS)
-	cd $(BUILD_DIR) && $(CC) $(CFLAGS) $(OBJECT_NAMES) -o ent -lm
+.PHONY: library
+library: $(LIBRARY)
+
+$(LIBRARY): $(addprefix $(BUILD_DIR)/,$(LIBRARY_OBJECT_NAMES))
+	$(AR) rcs $@ $^
+
+$(PROGRAM): $(BUILD_DIR)/ent.o $(LIBRARY)
+	cd $(BUILD_DIR) && $(CC) $(CFLAGS) ent.o libentx.a -o ent -lm
 
 $(BUILD_DIR)/%.o: src/%.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c -o $@ $<
@@ -29,8 +37,7 @@ $(BUILD_DIR)/%.o: src/%.c | $(BUILD_DIR)
 $(BUILD_DIR):
 	mkdir -p $@
 
-$(BUILD_DIR)/ent.o: src/randtest.h
-$(BUILD_DIR)/randtest.o: src/randtest.h
+$(OBJECTS): src/randtest.h
 
 DISTFILES = Makefile ent.sha256 src/ent.c src/ent.html src/entest.mas \
 		src/randtest.c src/randtest.h tools/check-short-input.sh \
@@ -58,7 +65,8 @@ TESTFILE = src/figures/entitle.png
 help:
 	@printf '%s\n' \
 		'make                 Build build/ent (default)' \
-		'make ent             Build build/ent' \
+		'make ent             Build build/ent and its static library' \
+		'make library         Build build/libentx.a' \
 		'make check           Run the regression tests' \
 		'make verify-checksum Compare build/ent with the baseline SHA-256' \
 		'make format          Format C sources and headers' \
@@ -110,7 +118,7 @@ lint-cppcheck:
 		$(CPPFLAGS) $(SOURCES)
 
 clean:
-	rm -f $(OBJECTS) $(PROGRAM) $(BUILD_DIR)/entest.bak \
+	rm -f $(OBJECTS) $(LIBRARY) $(PROGRAM) $(BUILD_DIR)/entest.bak \
 		$(OBJECT_NAMES) ent $(addprefix src/,$(OBJECT_NAMES)) src/ent \
 		$(BUILD_DIR)/iso8859.o iso8859.o src/iso8859.o \
 		$(DISTNAME) $(DISTNAME).tar.gz random.zip

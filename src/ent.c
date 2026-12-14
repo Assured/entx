@@ -39,9 +39,6 @@
 #define PI 3.14159265358979323846
 #endif
 
-// Return the upper-tail chi-square probability for the given degrees of freedom.
-extern double pochisq(double ax, uint32_t df);
-
 /*  HELP  --  Print information on how to call  */
 
 static void help(void) {
