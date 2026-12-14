@@ -110,6 +110,7 @@ lint-cppcheck:
 clean:
 	rm -f $(OBJECTS) $(PROGRAM) $(BUILD_DIR)/entest.bak \
 		$(OBJECT_NAMES) ent $(addprefix src/,$(OBJECT_NAMES)) src/ent \
+		$(BUILD_DIR)/iso8859.o iso8859.o src/iso8859.o \
 		$(DISTNAME) $(DISTNAME).tar.gz random.zip
 	@rmdir "$(BUILD_DIR)" 2>/dev/null || true
 
