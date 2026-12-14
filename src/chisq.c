@@ -9,6 +9,8 @@
 */
 
 #include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
 
 /*HEADER
         Module:       z.c
@@ -92,13 +94,13 @@ poz(const double z) /*VAR normal z value */
                 ACM TOMS June 1985, page 185
 */
 
-double pochisq(const double ax, /* obtained chi-square value */
-               const int df     /* degrees of freedom */
+double pochisq(const double ax,  /* obtained chi-square value */
+               const uint32_t df /* degrees of freedom */
 ) {
     double x = ax;
     double a, y = 0, s;
     double e, c, z;
-    int even; /* true if df is an even number */
+    bool even; /* true if df is an even number */
 
     if (x <= 0.0 || df < 1) {
         return 1.0;

@@ -9,16 +9,15 @@
 
 #include <math.h>
 
-#define FALSE 0
-#define TRUE 1
+#include "randtest.h"
 
 #define log2of10 3.32192809488736234787
 
-static int binary = FALSE; /* Treat input as a bitstream */
+static bool binary = false; // Treat input as a bitstream.
 
-static long ccount[256], /* Bins to count occurrences of values */
-    totalc = 0;          /* Total bytes counted */
-static double prob[256]; /* Probabilities per bin for entropy */
+static uint64_t ccount[256]; // Occurrences per bin.
+static uint64_t totalc;      // Total bytes or bits counted.
+static double prob[256];     /* Probabilities per bin for entropy */
 
 /*  RT_LOG2  --  Calculate log to the base 2  */
 
@@ -30,16 +29,17 @@ static double rt_log2(double x) { return log2of10 * log10(x); }
                                          bits than the mantissa of your
                                          "double" floating point type. */
 
-static int mp, sccfirst;
-static unsigned int monte[MONTEN];
-static long inmont, mcount;
+static size_t mp;
+static bool sccfirst;
+static uint8_t monte[MONTEN];
+static uint64_t inmont;
+static uint64_t mcount;
 static double cexp, incirc, montex, montey, montepi, scc, sccun, sccu0, scclast,
     scct1, scct2, scct3, ent, chisq, datasum;
 
 /*  RT_INIT  --  Initialise random test counters.  */
 
-void rt_init(int binmode) {
-    int i;
+void rt_init(bool binmode) {
 
     binary = binmode; /* Set binary / byte mode */
 
@@ -54,12 +54,12 @@ void rt_init(int binmode) {
     inmont = 0;                 /* Clear Monte Carlo inside count */
     incirc = 65535.0 * 65535.0; /* In-circle distance for Monte Carlo */
 
-    sccfirst = TRUE;             /* Mark first time for serial correlation */
+    sccfirst = true;             /* Mark first time for serial correlation */
     scct1 = scct2 = scct3 = 0.0; /* Clear serial correlation terms */
 
     incirc = pow(pow(256.0, (double)(MONTEN / 2)) - 1, 2.0);
 
-    for (i = 0; i < 256; i++) {
+    for (size_t i = 0; i < sizeof ccount / sizeof ccount[0]; i++) {
         ccount[i] = 0;
     }
     totalc = 0;
@@ -67,14 +67,13 @@ void rt_init(int binmode) {
 
 /*  RT_ADD  --  Add one or more bytes to accumulation.  */
 
-void rt_add(void *buf, int bufl) {
-    unsigned char *bp = buf;
-    int oc, c, bean;
-
-    while (bean = 0, (bufl-- > 0)) {
-        oc = *bp++;
+void rt_add(const uint8_t *buf, size_t bufl) {
+    for (size_t offset = 0; offset < bufl; offset++) {
+        uint8_t oc = buf[offset];
+        uint8_t bean = 0;
 
         do {
+            uint8_t c;
             if (binary) {
                 c = !!(oc & 0x80);
             } else {
@@ -89,12 +88,10 @@ void rt_add(void *buf, int bufl) {
             if (bean == 0) {
                 monte[mp++] = oc;   /* Save character for Monte Carlo */
                 if (mp >= MONTEN) { /* Calculate every MONTEN character */
-                    int mj;
-
                     mp = 0;
                     mcount++;
                     montex = montey = 0;
-                    for (mj = 0; mj < MONTEN / 2; mj++) {
+                    for (size_t mj = 0; mj < MONTEN / 2; mj++) {
                         montex = (montex * 256.0) + monte[mj];
                         montey = (montey * 256.0) + monte[(MONTEN / 2) + mj];
                     }
@@ -108,7 +105,7 @@ void rt_add(void *buf, int bufl) {
 
             sccun = c;
             if (sccfirst) {
-                sccfirst = FALSE;
+                sccfirst = false;
                 scclast = 0;
                 sccu0 = sccun;
             } else {
@@ -126,7 +123,7 @@ void rt_add(void *buf, int bufl) {
 
 void rt_end(double *r_ent, double *r_chisq, double *r_mean,
             double *r_montepicalc, double *r_scc) {
-    int i;
+    const size_t bins = binary ? 2 : 256;
 
     /* Complete calculation of serial correlation coefficient */
 
@@ -146,7 +143,7 @@ void rt_end(double *r_ent, double *r_chisq, double *r_mean,
        mean. */
 
     cexp = totalc / (binary ? 2.0 : 256.0); /* Expected count per bin */
-    for (i = 0; i < (binary ? 2 : 256); i++) {
+    for (size_t i = 0; i < bins; i++) {
         double a = ccount[i] - cexp;
         ;
 
@@ -157,7 +154,7 @@ void rt_end(double *r_ent, double *r_chisq, double *r_mean,
 
     /* Calculate entropy */
 
-    for (i = 0; i < (binary ? 2 : 256); i++) {
+    for (size_t i = 0; i < bins; i++) {
         if (prob[i] > 0.0) {
             ent += prob[i] * rt_log2(1 / prob[i]);
         }

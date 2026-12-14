@@ -5,11 +5,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-extern unsigned char isoalpha[32], isoupper[32], isolower[32];
+extern const uint8_t isoalpha[32];
+extern const uint8_t isoupper[32];
+extern const uint8_t isolower[32];
 
 #define isISOspace(x)                                                          \
-    ((isascii(((unsigned char)(x))) && isspace(((unsigned char)(x)))) ||       \
-     ((x) == 0xA0))
+    ((isascii(((uint8_t)(x))) && isspace(((uint8_t)(x)))) || ((x) == 0xA0))
 // Check whether the Latin-1 byte is in the alphabetic bitmap.
 static inline bool isISOalpha(uint8_t byte) {
     const size_t index = byte / 8;
@@ -18,22 +19,19 @@ static inline bool isISOalpha(uint8_t byte) {
 }
 
 #define isISOupper(x)                                                          \
-    ((isoupper[(((unsigned char)(x))) / 8] &                                   \
-      (0x80 >> ((((unsigned char)(x))) % 8))) != 0)
+    ((isoupper[(((uint8_t)(x))) / 8] & (0x80 >> ((((uint8_t)(x))) % 8))) != 0)
 #define isISOlower(x)                                                          \
-    ((isolower[(((unsigned char)(x))) / 8] &                                   \
-      (0x80 >> ((((unsigned char)(x))) % 8))) != 0)
+    ((isolower[(((uint8_t)(x))) / 8] & (0x80 >> ((((uint8_t)(x))) % 8))) != 0)
 #define isISOprint(x) ((((x) >= ' ') && ((x) <= '~')) || ((x) >= 0xA0))
 #define toISOupper(x)                                                          \
-    (isISOlower(x) ? (isascii(((unsigned char)(x)))                            \
-                          ? toupper(x)                                         \
-                          : (((((unsigned char)(x)) != 0xDF) &&                \
-                              (((unsigned char)(x)) != 0xFF))                  \
-                                 ? (((unsigned char)(x)) - 0x20)               \
-                                 : (x)))                                       \
-                   : (x))
+    (isISOlower(x)                                                             \
+         ? (isascii(((uint8_t)(x)))                                            \
+                ? toupper(x)                                                   \
+                : (((((uint8_t)(x)) != 0xDF) && (((uint8_t)(x)) != 0xFF))      \
+                       ? (((uint8_t)(x)) - 0x20)                               \
+                       : (x)))                                                 \
+         : (x))
 #define toISOlower(x)                                                          \
     (isISOupper(x)                                                             \
-         ? (isascii(((unsigned char)(x))) ? tolower(x)                         \
-                                          : (((unsigned char)(x)) + 0x20))     \
+         ? (isascii(((uint8_t)(x))) ? tolower(x) : (((uint8_t)(x)) + 0x20))    \
          : (x))
