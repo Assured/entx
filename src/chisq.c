@@ -19,7 +19,7 @@
         Tabstops:     4
 */
 
-#define Z_MAX          6.0            /* maximum meaningful z value */
+#define Z_MAX 6.0 /* maximum meaningful z value */
 
 /*FUNCTION poz: probability of normal z value */
 /*ALGORITHM
@@ -30,8 +30,8 @@
                 This routine has six digit accuracy, so it is only useful for absolute
                 z values < 6.  For z values >= to 6.0, poz() returns 0.0.
 */
-static double        /*VAR returns cumulative probability from -oo to z */
-poz(const double z)  /*VAR normal z value */
+static double       /*VAR returns cumulative probability from -oo to z */
+poz(const double z) /*VAR normal z value */
 {
     double y, x, w;
 
@@ -42,14 +42,17 @@ poz(const double z)  /*VAR normal z value */
         if (y >= (Z_MAX * 0.5)) {
             x = 1.0;
         } else if (y < 1.0) {
-           w = y * y;
-           x = ((((((((0.000124818987 * w
-                   -0.001075204047) * w +0.005198775019) * w
-                   -0.019198292004) * w +0.059054035642) * w
-                   -0.151968751364) * w +0.319152932694) * w
-                   -0.531923007300) * w +0.797884560593) * y * 2.0;
+            w = y * y;
+            // clang-format off
+            x = ((((((((0.000124818987 * w
+                    -0.001075204047) * w +0.005198775019) * w
+                    -0.019198292004) * w +0.059054035642) * w
+                    -0.151968751364) * w +0.319152932694) * w
+                    -0.531923007300) * w +0.797884560593) * y * 2.0;
+            // clang-format on
         } else {
             y -= 2.0;
+            // clang-format off
             x = (((((((((((((-0.000045255659 * y
                     +0.000152529290) * y -0.000019538132) * y
                     -0.000676904986) * y +0.001390604284) * y
@@ -58,6 +61,7 @@ poz(const double z)  /*VAR normal z value */
                     +0.011630447319) * y -0.009279453341) * y
                     +0.005353579108) * y -0.002141268741) * y
                     +0.000535310849) * y +0.999936657524;
+            // clang-format on
         }
     }
     return (z > 0.0 ? ((x + 1.0) * 0.5) : ((1.0 - x) * 0.5));
@@ -74,10 +78,10 @@ poz(const double z)  /*VAR normal z value */
         Tabstops:     4
 */
 
-#define LOG_SQRT_PI     0.5723649429247000870717135 /* log (sqrt (pi)) */
-#define I_SQRT_PI       0.5641895835477562869480795 /* 1 / sqrt (pi) */
-#define BIGX           20.0         /* max value to represent exp (x) */
-#define ex(x)             (((x) < -BIGX) ? 0.0 : exp(x))
+#define LOG_SQRT_PI 0.5723649429247000870717135 /* log (sqrt (pi)) */
+#define I_SQRT_PI 0.5641895835477562869480795   /* 1 / sqrt (pi) */
+#define BIGX 20.0 /* max value to represent exp (x) */
+#define ex(x) (((x) < -BIGX) ? 0.0 : exp(x))
 
 /*FUNCTION pochisq: probability of chi sqaure value */
 /*ALGORITHM Compute probability of chi square value.
@@ -88,15 +92,13 @@ poz(const double z)  /*VAR normal z value */
                 ACM TOMS June 1985, page 185
 */
 
-double pochisq(
-        const double ax,    /* obtained chi-square value */
-        const int df        /* degrees of freedom */
-        )
-{
+double pochisq(const double ax, /* obtained chi-square value */
+               const int df     /* degrees of freedom */
+) {
     double x = ax;
     double a, y = 0, s;
     double e, c, z;
-    int even;               /* true if df is an even number */
+    int even; /* true if df is an even number */
 
     if (x <= 0.0 || df < 1) {
         return 1.0;
@@ -124,9 +126,9 @@ double pochisq(
             e = (even ? 1.0 : (I_SQRT_PI / sqrt(a)));
             c = 0.0;
             while (z <= x) {
-                    e = e * (a / z);
-                    c = c + e;
-                    z += 1.0;
+                e = e * (a / z);
+                c = c + e;
+                z += 1.0;
             }
             return (c * y + s);
         }

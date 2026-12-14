@@ -13,6 +13,7 @@ OBJECT_NAMES = ent.o iso8859.o randtest.o chisq.o
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(OBJECT_NAMES))
 SOURCES = $(addprefix src/,$(OBJECT_NAMES:.o=.c))
 
+CLANG_FORMAT ?= clang-format
 CLANG_TIDY ?= clang-tidy
 CPPCHECK ?= cppcheck
 
@@ -52,7 +53,7 @@ zip:
 
 TESTFILE = src/figures/entitle.png
 
-.PHONY: dist zip check verify-checksum lint lint-clang-tidy lint-cppcheck clean help
+.PHONY: dist zip check verify-checksum lint lint-clang-tidy lint-cppcheck format clean help
 
 help:
 	@printf '%s\n' \
@@ -60,6 +61,7 @@ help:
 		'make ent             Build build/ent' \
 		'make check           Run the regression tests' \
 		'make verify-checksum Compare build/ent with the baseline SHA-256' \
+		'make format          Format C sources and headers' \
 		'make lint            Run clang-tidy and cppcheck' \
 		'make lint-clang-tidy Run Clang static analysis and bug-prone checks' \
 		'make lint-cppcheck   Run cppcheck on the C sources' \
@@ -93,6 +95,9 @@ check: $(PROGRAM)
 			exit "$$status"; \
 		fi; \
 		echo 'All tests passed.'
+
+format:
+	$(CLANG_FORMAT) -i $(SOURCES) $(wildcard src/*.h)
 
 lint:
 	$(MAKE) -k lint-clang-tidy lint-cppcheck
