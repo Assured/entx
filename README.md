@@ -18,6 +18,21 @@ with `rt_end`. The current API keeps one analysis in progress at a time.
 The `ent` command links the same archive and provides file and stdin
 handling.
 
+## Run the regression tests
+
+Run both suites with `make check`, or run either one on its own.
+
+- `make check-numeric` builds and runs `build/check-numeric` from
+  [tools/check-numeric.c](tools/check-numeric.c). The test program links
+  directly against `libentx.a`, feeds fixed byte sequences through the C
+  API, and compares entropy, chi-square, mean, Monte Carlo π, and serial
+  correlation with known values using a tolerance for each measure. It
+  checks that unavailable values are returned as `NaN` and reports how
+  many cases passed.
+- `make check-cli` runs [tools/check-cli.sh](tools/check-cli.sh) against
+  `build/ent`. It checks text and CSV layout, decimal precision,
+  unavailable values, and diagnostics for short input from a file or stdin.
+
 ## Description
 
 **ent** performs a variety of tests on the stream of bytes in its input
