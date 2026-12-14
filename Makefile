@@ -9,7 +9,7 @@ CPPFLAGS += -D_XOPEN_SOURCE=700 -DVERSION=\"$(VERSION)\"
 
 BUILD_DIR = build
 PROGRAM = $(BUILD_DIR)/ent
-OBJECT_NAMES = ent.o iso8859.o randtest.o chisq.o
+OBJECT_NAMES = ent.o randtest.o chisq.o
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(OBJECT_NAMES))
 SOURCES = $(addprefix src/,$(OBJECT_NAMES:.o=.c))
 
@@ -29,12 +29,11 @@ $(BUILD_DIR)/%.o: src/%.c | $(BUILD_DIR)
 $(BUILD_DIR):
 	mkdir -p $@
 
-$(BUILD_DIR)/ent.o: src/iso8859.h src/randtest.h
-$(BUILD_DIR)/iso8859.o: src/iso8859.h
+$(BUILD_DIR)/ent.o: src/randtest.h
 $(BUILD_DIR)/randtest.o: src/randtest.h
 
 DISTFILES = Makefile ent.sha256 src/ent.c src/ent.html src/entest.mas \
-		src/iso8859.c src/iso8859.h src/randtest.c src/randtest.h \
+		src/randtest.c src/randtest.h \
 		src/chisq.c src/figures
 
 DISTNAME = ent-$(VERSION)
@@ -80,12 +79,10 @@ verify-checksum: $(PROGRAM)
 check: $(PROGRAM)
 	./$(PROGRAM) $(TESTFILE) >$(BUILD_DIR)/entest.bak
 	./$(PROGRAM) -c $(TESTFILE) >>$(BUILD_DIR)/entest.bak
-	./$(PROGRAM) -fc $(TESTFILE) >>$(BUILD_DIR)/entest.bak
 	./$(PROGRAM) -b $(TESTFILE) >>$(BUILD_DIR)/entest.bak
 	./$(PROGRAM) -bc $(TESTFILE) >>$(BUILD_DIR)/entest.bak
 	./$(PROGRAM) -t $(TESTFILE) >>$(BUILD_DIR)/entest.bak
 	./$(PROGRAM) -ct $(TESTFILE) >>$(BUILD_DIR)/entest.bak
-	./$(PROGRAM) -ft $(TESTFILE) >>$(BUILD_DIR)/entest.bak
 	./$(PROGRAM) -bt $(TESTFILE) >>$(BUILD_DIR)/entest.bak
 	./$(PROGRAM) -bct $(TESTFILE) >>$(BUILD_DIR)/entest.bak
 	@status=0; diff src/entest.mas $(BUILD_DIR)/entest.bak || status=$$?; \
@@ -113,6 +110,7 @@ lint-cppcheck:
 clean:
 	rm -f $(OBJECTS) $(PROGRAM) $(BUILD_DIR)/entest.bak \
 		$(OBJECT_NAMES) ent $(addprefix src/,$(OBJECT_NAMES)) src/ent \
+		$(BUILD_DIR)/iso8859.o iso8859.o src/iso8859.o \
 		$(DISTNAME) $(DISTNAME).tar.gz random.zip
 	@rmdir "$(BUILD_DIR)" 2>/dev/null || true
 
