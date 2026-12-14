@@ -7,6 +7,13 @@ evaluating pseudorandom number generators for encryption and
 statistical sampling applications, compression algorithms, and other
 applications where the information density of a file is of interest.
 
+## Build
+
+Run `make` to build `build/ent`. The command-line program needs zlib and
+libbzip2 development headers and libraries. On Ubuntu, install
+`zlib1g-dev` and `libbz2-dev`. On macOS, they are provided by the system
+SDK.
+
 ## Build the C library
 
 Run `make library` to build `build/libentx.a`. Include `randtest.h`
@@ -41,9 +48,6 @@ output as follows on the standard output stream:
 
     Entropy = 7.980627 bits per character.
 
-    Optimum compression would reduce the size
-    of this 51768 character file by 0 percent.
-
     Chi square distribution for 51768 samples is 1542.26, and randomly
     would exceed this value less than 0.01 percent of the times.
 
@@ -65,14 +69,38 @@ five per bin. CSV uses `NA` for unavailable values.
 The values calculated are as follows:
 
 #### Entropy
-The information density of the contents of the file, expressed as a
-number of bits per character. The results above, which resulted from
-processing an image file compressed with JPEG, indicate that the file
-is extremely dense in information—essentially random. Hence,
-compression of the file is unlikely to reduce its size. By contrast,
-the C source code of the program has entropy of about 4.9 bits per
-character, indicating that optimal compression of the file would reduce
-its size by 38%. \[Hamming, pp. 104–108\]
+Entropy measures the distribution of byte values, or bit values with
+`-b`, in bits per sample. The report uses that distribution to estimate
+a compressed size as **sample count × entropy ÷ 8** bytes. This
+estimate uses symbol frequencies and ignores their order and the
+compression format's overhead.
+
+#### Compressibility
+
+By default, `ent FILE` reports the histogram estimate. Add `--compress`
+(`ent --compress FILE`) to also measure complete zlib (DEFLATE, default
+level) and bzip2 (BWT, 900 kB blocks) streams. This option can make the
+analysis take substantially longer, especially for large inputs,
+because both compressors process the entire input.
+
+Both compressors receive the original input bytes, including in bit mode.
+Only the output lengths are retained.
+The text report shows a table with input size, estimated or measured output size, and
+signed changes in bytes and percent relative to the input. Positive
+changes mean that the output grew. The compression ratio is output
+bytes divided by input bytes. A ratio below 1 means the output shrank.
+For an empty input the measured streams still have a size, while
+percent change and compression ratio are unavailable.
+
+CSV adds a type 4 header and a type 5 record for the histogram estimate.
+With `--compress`, the two measured records follow.
+
+```text
+4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
+5,byte histogram,estimated,5,1.451205,-3.548795,-70.975899,0.290241
+5,zlib (DEFLATE),measured,5,13,+8,160.000000,2.600000
+5,bzip2 (BWT),measured,5,40,+35,700.000000,8.000000
+```
 
 #### Chi-square Test
 The chi-square test is the most commonly used test for the randomness

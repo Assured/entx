@@ -30,7 +30,9 @@
 #include <string.h>
 #include <math.h>
 #include <unistd.h>
+#include <getopt.h>
 
+#include "compression.h"
 #include "randtest.h"
 
 #ifdef M_PI
@@ -48,6 +50,12 @@ static void help(void) {
     printf("\n        Options:   -b   Treat input as a stream of bits");
     printf("\n                   -c   Print occurrence counts");
     printf("\n                   -t   Terse output in CSV format");
+    puts("\n                   --compress   Measure compressibility with zlib "
+         "and bzip2.");
+    printf("                                Report compressed-to-input size "
+           "ratios "
+           "and size changes.\n");
+    printf("                                No compressed files are written.");
     printf("\n                   -u   Print this message\n");
     printf("\nVersion " VERSION);
     printf("\nBy John Walker");
@@ -63,21 +71,153 @@ static void print_csv_measure(double value) {
     }
 }
 
+// Read each byte once, feeding the histogram, statistics, and both compressors.
+static bool read_input(FILE *fp, bool binary, uint64_t *totalc,
+                       uint64_t ccount[256], struct compression *compression) {
+    uint8_t input[8192];
+    const uint8_t samples_per_byte = binary ? 8 : 1;
+    for (;;) {
+        const size_t length = fread(input, 1, sizeof input, fp);
+        if (length < sizeof input && ferror(fp)) {
+            perror("Unable to read input");
+            return false;
+        }
+        if (length == 0) {
+            return true;
+        }
+        if (length > (UINT64_MAX - *totalc) / samples_per_byte) {
+            fprintf(stderr, "Input exceeds the sample counter range.\n");
+            return false;
+        }
+        *totalc += length * samples_per_byte;
+        for (size_t offset = 0; offset < length; offset++) {
+            uint8_t byte = input[offset];
+            if (binary) {
+                for (uint8_t bit = 0; bit < 8; bit++) {
+                    ccount[byte & 1]++;
+                    byte >>= 1;
+                }
+            } else {
+                const size_t index = byte;
+                if (index >= 256) {
+                    fprintf(stderr, "Input value outside byte histogram.\n");
+                    return false;
+                }
+                ccount[index]++;
+            }
+        }
+        rt_add(input, length);
+        if (compression != NULL &&
+            !compression_update(compression, input, length)) {
+            fprintf(stderr, "Unable to compress input with zlib and bzip2.\n");
+            return false;
+        }
+        if (length < sizeof input) {
+            return true;
+        }
+    }
+}
+
+// Print a signed size change and the output-to-input size ratio.
+static void print_compression_rates(double percent, double ratio) {
+    if (isnan(percent)) {
+        printf(" %15s %12s\n", "NA", "NA");
+    } else {
+        printf(" %+15.6f %12.6f\n", percent, ratio);
+    }
+}
+
+// Print exact measured byte counts and a signed change relative to the input.
+static void print_measured_compression(const char *method, uint64_t input_bytes,
+                                       uint64_t output_bytes, bool terse) {
+    const bool grew = output_bytes >= input_bytes;
+    const uint64_t change =
+        grew ? output_bytes - input_bytes : input_bytes - output_bytes;
+    const char sign = grew ? '+' : '-';
+    const double ratio =
+        input_bytes == 0 ? NAN : (double)output_bytes / input_bytes;
+    const double percent =
+        input_bytes == 0
+            ? NAN
+            : (grew ? 100.0 : -100.0) * ((double)change / input_bytes);
+
+    if (terse) {
+        printf("5,%s,measured,%" PRIu64 ",%" PRIu64 ",%c%" PRIu64, method,
+               input_bytes, output_bytes, sign, change);
+        print_csv_measure(percent);
+        print_csv_measure(ratio);
+        putchar('\n');
+    } else {
+        char delta[22];
+        snprintf(delta, sizeof delta, "%c%" PRIu64, sign, change);
+        printf("  %-26s %20" PRIu64 " %20s", method, output_bytes, delta);
+        print_compression_rates(percent, ratio);
+    }
+}
+
+// Report the histogram estimate and the two complete stream measurements.
+static void print_compression(uint64_t input_bytes, double entropy, bool binary,
+                              const struct compression *state, bool terse) {
+    const char *method = binary ? "bit histogram" : "byte histogram";
+    const double fraction = entropy / (binary ? 1.0 : 8.0);
+    const double estimated_bytes = (double)input_bytes * fraction;
+    const double change_percent = (fraction - 1.0) * 100.0;
+    const double change_bytes = (double)input_bytes * (fraction - 1.0);
+
+    if (terse) {
+        puts("4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-"
+             "percent,Compression-ratio");
+        printf("5,%s,estimated,%" PRIu64, method, input_bytes);
+        print_csv_measure(estimated_bytes);
+        print_csv_measure(change_bytes);
+        print_csv_measure(change_percent);
+        print_csv_measure(fraction);
+        putchar('\n');
+    } else {
+        printf("\nCompressibility (%" PRIu64 " input bytes)\n", input_bytes);
+        printf("  %-26s %20s %20s %15s %12s\n", "Method", "Output (bytes)",
+               "Change (bytes)", "Change (%)", "Ratio");
+        const char *label =
+            binary ? "Bit histogram estimate" : "Byte histogram estimate";
+        if (isnan(entropy)) {
+            printf("  %-26s %20s %20s %15s %12s\n", label, "NA", "NA", "NA",
+                   "NA");
+        } else {
+            printf("  %-26s %20.6f %+20.6f", label, estimated_bytes,
+                   change_bytes);
+            print_compression_rates(change_percent, fraction);
+        }
+    }
+
+    if (state != NULL) {
+        print_measured_compression("zlib (DEFLATE)", input_bytes,
+                                   state->zlib_bytes, terse);
+        print_measured_compression("bzip2 (BWT)", input_bytes,
+                                   state->bzip2_bytes, terse);
+    }
+}
+
 /*  Main program  */
 
 int main(int argc, char *argv[]) {
-    int oc;               // fgetc must represent every byte and EOF.
     int opt;              // getopt returns an option character or -1.
     uint64_t ccount[256]; // Occurrences per byte or bit value.
     uint64_t totalc = 0;  // Total bytes or bits counted.
     const char *samp;
     double montepi, scc, ent, mean, chisq;
     FILE *fp = stdin;
-    bool counts = false; // Print character counts.
-    bool binary = false; // Treat input as a bitstream.
-    bool terse = false;  // Print CSV.
+    bool counts = false;   // Print character counts.
+    bool binary = false;   // Treat input as a bitstream.
+    bool terse = false;    // Print CSV.
+    bool compress = false; // Measure compressed stream sizes.
+    enum { OPT_COMPRESS = 256 };
+    static const struct option options[] = {
+        {"compress", no_argument, NULL, OPT_COMPRESS},
+        {0, 0, NULL, 0},
+    };
 
-    while ((opt = getopt(argc, argv, "bctuv?BCTUV")) != -1) {
+    while ((opt = getopt_long(argc, argv, "bctuv?BCTUV", options, NULL)) !=
+           -1) {
         switch (opt) {
         case 'b':
         case 'B':
@@ -94,9 +234,13 @@ int main(int argc, char *argv[]) {
             terse = true;
             break;
 
+        case OPT_COMPRESS:
+            compress = true;
+            break;
+
         case '?':
             help();
-            return optopt != 0 ? 2 : 0;
+            return optind > 0 && strcmp(argv[optind - 1], "-?") == 0 ? 0 : 2;
 
         case 'u':
         case 'U':
@@ -121,48 +265,35 @@ int main(int argc, char *argv[]) {
 
     samp = binary ? "bit" : "byte";
     memset(ccount, 0, sizeof ccount);
-
-    /* Initialise for calculations */
-
     rt_init(binary);
 
-    /* Scan input file and count character occurrences */
-
-    while ((oc = fgetc(fp)) != EOF) {
-        const uint8_t ocb = (uint8_t)oc;
-        const uint8_t samples = binary ? 8 : 1;
-        if (totalc > UINT64_MAX - samples) {
-            fprintf(stderr, "Input exceeds the sample counter range.\n");
-            fclose(fp);
+    struct compression compression = {0};
+    if (compress && !compression_init(&compression)) {
+        fprintf(stderr, "Unable to initialize zlib and bzip2.\n");
+        fclose(fp);
+        return 2;
+    }
+    const bool read_ok =
+        read_input(fp, binary, &totalc, ccount, compress ? &compression : NULL);
+    fclose(fp);
+    if (compress) {
+        const bool finished = read_ok && compression_finish(&compression);
+        compression_destroy(&compression);
+        if (read_ok && !finished) {
+            fprintf(stderr, "Unable to finish zlib and bzip2 compression.\n");
             return 2;
         }
-        totalc += samples;
-        if (binary) {
-            uint8_t ob = ocb;
-
-            for (uint8_t b = 0; b < 8; b++) {
-                ccount[ob & 1]++;
-                ob >>= 1;
-            }
-        } else {
-            const size_t index = ocb;
-            if (index >= sizeof ccount / sizeof ccount[0]) {
-                fprintf(stderr, "Input value outside byte histogram.\n");
-                fclose(fp);
-                return 2;
-            }
-            ccount[index]++;
-        }
-        rt_add(&ocb, 1);
     }
-    fclose(fp);
+    if (!read_ok) {
+        return 2;
+    }
 
     /* Complete calculation and return sequence metrics */
 
     rt_end(&ent, &chisq, &mean, &montepi, &scc);
 
+    const uint64_t bytes_read = binary ? totalc / 8 : totalc;
     if (isnan(montepi)) {
-        const uint64_t bytes_read = binary ? totalc / 8 : totalc;
         fprintf(stderr,
                 "Input too short: read %" PRIu64 " %s. "
                 "The Monte Carlo estimate requires at least 6 bytes.\n",
@@ -220,16 +351,11 @@ int main(int argc, char *argv[]) {
     if (!terse) {
         if (totalc == 0) {
             puts("Entropy: unavailable (no samples).");
-            puts("Optimum compression: unavailable (no samples).");
             puts("Chi square: unavailable (no samples).");
             puts("Arithmetic mean: unavailable (no samples).");
         } else {
             printf("Entropy = %f bits per %s.\n", ent, samp);
-            printf("\nOptimum compression would reduce the size\n");
-            printf("of this %" PRIu64 " %s file by %" PRId16 " percent.\n\n",
-                   totalc, samp,
-                   (int16_t)(100 * ((binary ? 1 : 8) - ent) /
-                             (binary ? 1.0 : 8.0)));
+            putchar('\n');
 
             const uint32_t bins = binary ? 2 : 256;
             if (totalc < 5 * bins) {
@@ -280,6 +406,9 @@ int main(int argc, char *argv[]) {
             printf("%1.6f (totally uncorrelated = 0.0).\n", scc);
         }
     }
+
+    print_compression(bytes_read, ent, binary, compress ? &compression : NULL,
+                      terse);
 
     return 0;
 }

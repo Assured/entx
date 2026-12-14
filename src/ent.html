@@ -141,9 +141,6 @@ output stream:
 <pre>
     Entropy = 7.980627 bits per character.
 
-    Optimum compression would reduce the size
-    of this 51768 character file by 0 percent.
-
     Chi square distribution for 51768 samples is 1542.26, and randomly
     would exceed this value less than 0.01 percent of the times.
 
@@ -356,17 +353,25 @@ equal to the <em>count</em> value of this record divided by
 the <em>file_length</em> field in the type 1 record).
 </p>
 
-<h3>BUGS</h3>
+<h3>COMPRESSIBILITY</h3>
 
 <p>
-    Note that the &ldquo;optimal compression&rdquo; shown for the file is
-    computed from the byte- or bit-stream entropy and thus
-    reflects compressibility based on a reading frame of
-    the chosen width (8-bit bytes or individual bits if the
-    <b>-b</b> option is specified).  Algorithms which use
-    a larger reading frame, such as the Lempel-Ziv [Lempel&nbsp;&amp;&nbsp;Ziv]
-    algorithm, may achieve greater compression if the file
-    contains repeated sequences of multiple bytes.
+    The byte or bit histogram estimates a compressed size as the sample
+    count times the entropy per sample, divided by eight. This estimate
+    uses symbol frequencies and ignores their order and format overhead.
+    With <b>--compress</b>, the program also measures complete zlib and bzip2 streams on the
+    original bytes, including in bit mode. The report shows the input
+    and output sizes, signed changes in bytes and percent, and the
+    compression ratio (output bytes divided by input bytes).
+</p>
+
+<p>
+    CSV includes a type 4 compression header and a type 5 record for
+    the histogram estimate. The two measured records follow when
+    <b>--compress</b> is specified. The columns are
+    method, kind, input bytes, output bytes, change in bytes, and percent
+    change, and compression ratio. A positive change indicates growth. Unavailable values
+    appear as <code>NA</code>.
 </p>
 
 <h2><a href="ent.tar.gz"><img
