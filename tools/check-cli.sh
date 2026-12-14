@@ -13,7 +13,18 @@ normalize_report() {
         {
             line = $0
             result = ""
-            while (match(line, /-?[0-9]+[.][0-9]+/)) {
+            if (line ~ /^5,(zlib|bzip2)/ || line ~ /^  (zlib|bzip2)/) {
+                gsub(/[-+]?[0-9]+/, "N", line)
+                print line
+                next
+            }
+            if (line ~ /^  (Byte|Bit) histogram estimate/) {
+                gsub(/[-+]?[0-9]+[.][0-9]+/, "N", line)
+                gsub(/ +/, " ", line)
+                print line
+                next
+            }
+            while (match(line, /[-+]?[0-9]+[.][0-9]+/)) {
                 number = substr(line, RSTART, RLENGTH)
                 fraction = substr(number, index(number, ".") + 1)
                 gsub(/[0-9]/, "0", fraction)
@@ -90,11 +101,11 @@ check_input() {
 
 check_input 0 '' '-----' \
     'Entropy: unavailable (no samples).' \
-    'Optimum compression: unavailable (no samples).' \
     'Chi square: unavailable (no samples).' \
     'Arithmetic mean: unavailable (no samples).' \
     'Monte Carlo value for Pi: unavailable (requires at least 6 bytes).' \
     'Serial correlation coefficient is unavailable (requires at least 2 samples).'
+grep -Eq '^  Byte histogram estimate +NA +NA +NA +NA$' "$scratch/report"
 
 check_input 1 '\000' 'NNN--' \
     'Chi square probability: unavailable (expected count below 5 per bin).' \
@@ -118,3 +129,40 @@ printf '\200' > "$scratch/input"
 "$program" -bt "$scratch/input" > "$scratch/bits.csv" 2> "$scratch/bits.err"
 grep -Fxq "Input too short: read 1 byte. The Monte Carlo estimate requires at least 6 bytes." "$scratch/bits.err"
 check_csv_row "$scratch/bits.csv" 8 NNN-N
+
+# Only the histogram estimate is present unless compression is requested.
+if grep -q '^5,.*measured,' "$scratch/empty-histogram.csv"; then
+    echo 'Unexpected measured compression without --compress.' >&2
+    exit 1
+fi
+
+# Empty input still produces complete compressed streams, with no percentage.
+"$program" --compress -t /dev/null > "$scratch/empty-histogram.csv" 2> "$scratch/empty-histogram.err"
+grep -Fxq '5,byte histogram,estimated,0,NA,NA,NA,NA' "$scratch/empty-histogram.csv"
+grep -Eq '^5,zlib [(]DEFLATE[)],measured,0,[1-9][0-9]*,[+][1-9][0-9]*,NA,NA$' "$scratch/empty-histogram.csv"
+grep -Eq '^5,bzip2 [(]BWT[)],measured,0,[1-9][0-9]*,[+][1-9][0-9]*,NA,NA$' "$scratch/empty-histogram.csv"
+
+# Exercise more than one input chunk and confirm that bit mode affects only the estimate.
+awk 'BEGIN { for (i = 0; i < 8192; i++) printf "AB" }' > "$scratch/periodic"
+"$program" --compress -t "$scratch/periodic" > "$scratch/compression.csv"
+"$program" --compress -bt < "$scratch/periodic" > "$scratch/compression-bits.csv"
+grep -Fxq '4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio' "$scratch/compression.csv"
+grep -Fxq '5,byte histogram,estimated,16384,2048.000000,-14336.000000,-87.500000,0.125000' "$scratch/compression.csv"
+awk -F, '
+    $1 == 5 && $3 == "measured" {
+        if (NF != 8 || $4 != 16384 || $5 <= 0 || $5 >= $4 ||
+            $6 != $5 - $4 || $7 >= 0 || $8 <= 0 || $8 >= 1) exit 1
+        difference = $8 - $5 / $4
+        if (difference < -0.000001 || difference > 0.000001) exit 1
+        count++
+    }
+    END { if (count != 2) exit 1 }
+' "$scratch/compression.csv"
+grep '^5,.*measured,' "$scratch/compression.csv" > "$scratch/measured"
+grep '^5,.*measured,' "$scratch/compression-bits.csv" > "$scratch/measured-bits"
+diff "$scratch/measured" "$scratch/measured-bits"
+"$program" --compress "$scratch/periodic" > "$scratch/compression.txt"
+grep -Eq '^  Method +Output [(]bytes[)] +Change [(]bytes[)] +Change [(]%[)] +Ratio$' "$scratch/compression.txt"
+grep -Eq '^  zlib [(]DEFLATE[)] +[0-9]+ +-[0-9]+ +-[0-9]+[.][0-9]{6} +[0-9]+[.][0-9]{6}$' "$scratch/compression.txt"
+grep -Eq '^  bzip2 [(]BWT[)] +[0-9]+ +-[0-9]+ +-[0-9]+[.][0-9]{6} +[0-9]+[.][0-9]{6}$' "$scratch/compression.txt"
+printf '%s\n' 'PASS CLI: histogram estimate and optional zlib/bzip2 metrics'

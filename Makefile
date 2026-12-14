@@ -12,7 +12,7 @@ PROGRAM = $(BUILD_DIR)/ent
 LIBRARY = $(BUILD_DIR)/libentx.a
 NUMERIC_TEST = $(BUILD_DIR)/check-numeric
 LIBRARY_OBJECT_NAMES = randtest.o chisq.o
-OBJECT_NAMES = ent.o $(LIBRARY_OBJECT_NAMES)
+OBJECT_NAMES = ent.o compression.o $(LIBRARY_OBJECT_NAMES)
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(OBJECT_NAMES))
 SOURCES = $(addprefix src/,$(OBJECT_NAMES:.o=.c))
 
@@ -29,8 +29,8 @@ library: $(LIBRARY)
 $(LIBRARY): $(addprefix $(BUILD_DIR)/,$(LIBRARY_OBJECT_NAMES))
 	$(AR) rcs $@ $^
 
-$(PROGRAM): $(BUILD_DIR)/ent.o $(LIBRARY)
-	cd $(BUILD_DIR) && $(CC) $(CFLAGS) ent.o libentx.a -o ent -lm
+$(PROGRAM): $(BUILD_DIR)/ent.o $(BUILD_DIR)/compression.o $(LIBRARY)
+	cd $(BUILD_DIR) && $(CC) $(CFLAGS) ent.o compression.o libentx.a -o ent -lm -lz -lbz2
 
 $(BUILD_DIR)/%.o: src/%.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c -o $@ $<
@@ -38,10 +38,12 @@ $(BUILD_DIR)/%.o: src/%.c | $(BUILD_DIR)
 $(BUILD_DIR):
 	mkdir -p $@
 
-$(OBJECTS): src/randtest.h
+$(BUILD_DIR)/ent.o $(addprefix $(BUILD_DIR)/,$(LIBRARY_OBJECT_NAMES)): src/randtest.h
+$(BUILD_DIR)/ent.o $(BUILD_DIR)/compression.o: src/compression.h
 
 DISTFILES = Makefile ent.sha256 src/ent.c src/ent.html src/entest.mas \
-		src/randtest.c src/randtest.h tools/check-cli.sh tools/check-numeric.c \
+		src/randtest.c src/randtest.h src/compression.c src/compression.h \
+		tools/check-cli.sh tools/check-numeric.c \
 		src/chisq.c src/figures
 
 DISTNAME = ent-$(VERSION)

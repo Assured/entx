@@ -1,14 +1,15 @@
 Entropy = 7.944368 bits per byte.
 
-Optimum compression would reduce the size
-of this 9267 byte file by 0 percent.
-
 Chi square distribution for 9267 samples is 777.83, and randomly
 would exceed this value less than 0.01 percent of the times.
 
 Arithmetic mean value of data bytes is 126.7298 (127.5 = random).
 Monte Carlo value for Pi is 3.170984456 (error 0.94 percent).
 Serial correlation coefficient is 0.059129 (totally uncorrelated = 0.0).
+
+Compressibility (9267 input bytes)
+  Method                           Output (bytes)       Change (bytes)      Change (%)        Ratio
+  Byte histogram estimate             9202.557309           -64.442691       -0.695400     0.993046
 Value Occurrences Fraction
 0x00           46   0.004964
 0x01           40   0.004316
@@ -271,19 +272,17 @@ Total:          9267   1.000000
 
 Entropy = 7.944368 bits per byte.
 
-Optimum compression would reduce the size
-of this 9267 byte file by 0 percent.
-
 Chi square distribution for 9267 samples is 777.83, and randomly
 would exceed this value less than 0.01 percent of the times.
 
 Arithmetic mean value of data bytes is 126.7298 (127.5 = random).
 Monte Carlo value for Pi is 3.170984456 (error 0.94 percent).
 Serial correlation coefficient is 0.059129 (totally uncorrelated = 0.0).
-Entropy = 0.999920 bits per bit.
 
-Optimum compression would reduce the size
-of this 74136 bit file by 0 percent.
+Compressibility (9267 input bytes)
+  Method                           Output (bytes)       Change (bytes)      Change (%)        Ratio
+  Byte histogram estimate             9202.557309           -64.442691       -0.695400     0.993046
+Entropy = 0.999920 bits per bit.
 
 Chi square distribution for 74136 samples is 8.25, and randomly
 would exceed this value 0.41 percent of the times.
@@ -291,6 +290,10 @@ would exceed this value 0.41 percent of the times.
 Arithmetic mean value of data bits is 0.4947 (0.5 = random).
 Monte Carlo value for Pi is 3.170984456 (error 0.94 percent).
 Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
+
+Compressibility (9267 input bytes)
+  Method                           Output (bytes)       Change (bytes)      Change (%)        Ratio
+  Bit histogram estimate              9266.256216            -0.743784       -0.008026     0.999920
 Value Occurrences Fraction
    0        37459   0.505274
    1        36677   0.494726
@@ -299,17 +302,20 @@ Total:         74136   1.000000
 
 Entropy = 0.999920 bits per bit.
 
-Optimum compression would reduce the size
-of this 74136 bit file by 0 percent.
-
 Chi square distribution for 74136 samples is 8.25, and randomly
 would exceed this value 0.41 percent of the times.
 
 Arithmetic mean value of data bits is 0.4947 (0.5 = random).
 Monte Carlo value for Pi is 3.170984456 (error 0.94 percent).
 Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
+
+Compressibility (9267 input bytes)
+  Method                           Output (bytes)       Change (bytes)      Change (%)        Ratio
+  Bit histogram estimate              9266.256216            -0.743784       -0.008026     0.999920
 0,File-bytes,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
 1,9267,7.944368,777.830042,126.729794,3.170984,0.059129
+4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
+5,byte histogram,estimated,9267,9202.557309,-64.442691,-0.695400,0.993046
 0,File-bytes,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
 1,9267,7.944368,777.830042,126.729794,3.170984,0.059129
 2,Value,Occurrences,Fraction
@@ -569,10 +575,16 @@ Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
 3,253,23,0.002482
 3,254,24,0.002590
 3,255,29,0.003129
+4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
+5,byte histogram,estimated,9267,9202.557309,-64.442691,-0.695400,0.993046
 0,File-bits,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
 1,74136,0.999920,8.248678,0.494726,3.170984,-0.015274
+4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
+5,bit histogram,estimated,9267,9266.256216,-0.743784,-0.008026,0.999920
 0,File-bits,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
 1,74136,0.999920,8.248678,0.494726,3.170984,-0.015274
 2,Value,Occurrences,Fraction
 3,0,37459,0.505274
 3,1,36677,0.494726
+4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
+5,bit histogram,estimated,9267,9266.256216,-0.743784,-0.008026,0.999920
