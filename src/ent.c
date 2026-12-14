@@ -57,6 +57,15 @@ static void help(void) {
     printf("\n   https://www.fourmilab.ch/\n");
 }
 
+// Append a numeric CSV field or the explicit marker for an unavailable result.
+static void print_csv_measure(double value) {
+    if (isnan(value)) {
+        printf(",NA");
+    } else {
+        printf(",%f", value);
+    }
+}
+
 /*  Main program  */
 
 int main(int argc, char *argv[]) {
@@ -65,7 +74,7 @@ int main(int argc, char *argv[]) {
     uint64_t ccount[256]; // Occurrences per byte or bit value.
     uint64_t totalc = 0;  // Total bytes or bits counted.
     const char *samp;
-    double montepi, chip, scc, ent, mean, chisq;
+    double montepi, scc, ent, mean, chisq;
     FILE *fp = stdin;
     bool counts = false; // Print character counts.
     bool binary = false; // Treat input as a bitstream.
@@ -155,18 +164,26 @@ int main(int argc, char *argv[]) {
 
     rt_end(&ent, &chisq, &mean, &montepi, &scc);
 
+    if (isnan(montepi)) {
+        const uint64_t bytes_read = binary ? totalc / 8 : totalc;
+        fprintf(stderr,
+                "Input too short: read %" PRIu64 " %s. "
+                "The Monte Carlo estimate requires at least 6 bytes.\n",
+                bytes_read, bytes_read == 1 ? "byte" : "bytes");
+    }
+
     if (terse) {
         printf("0,File-%ss,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-"
                "Correlation\n",
                binary ? "bit" : "byte");
-        printf("1,%" PRIu64 ",%f,%f,%f,%f,%f\n", totalc, ent, chisq, mean,
-               montepi, scc);
+        printf("1,%" PRIu64, totalc);
+        print_csv_measure(ent);
+        print_csv_measure(chisq);
+        print_csv_measure(mean);
+        print_csv_measure(montepi);
+        print_csv_measure(scc);
+        putchar('\n');
     }
-
-    /* Calculate probability of observed distribution occurring from
-           the results of the Chi-Square test */
-
-    chip = pochisq(chisq, (binary ? 1 : 255));
 
     /* Print bin counts if requested */
 
@@ -178,8 +195,10 @@ int main(int argc, char *argv[]) {
         }
         for (size_t i = 0; i < (binary ? 2U : 256U); i++) {
             if (terse) {
-                printf("3,%zu,%" PRIu64 ",%f\n", i, ccount[i],
-                       ((double)ccount[i] / totalc));
+                printf("3,%zu,%" PRIu64, i, ccount[i]);
+                print_csv_measure(totalc == 0 ? NAN
+                                              : (double)ccount[i] / totalc);
+                putchar('\n');
             } else if (ccount[i] > 0) {
                 if (binary) {
                     printf("%4zu", i);
@@ -191,41 +210,77 @@ int main(int argc, char *argv[]) {
             }
         }
         if (!terse) {
-            printf("\nTotal:    %10" PRIu64 "   %f\n\n", totalc, 1.0);
+            if (totalc == 0) {
+                printf("\nTotal:    %10" PRIu64 "   NA\n\n", totalc);
+            } else {
+                printf("\nTotal:    %10" PRIu64 "   %f\n\n", totalc, 1.0);
+            }
         }
     }
 
     /* Print calculated results */
 
     if (!terse) {
-        printf("Entropy = %f bits per %s.\n", ent, samp);
-        printf("\nOptimum compression would reduce the size\n");
-        printf(
-            "of this %" PRIu64 " %s file by %" PRId16 " percent.\n\n", totalc,
-            samp,
-            (int16_t)((100 * ((binary ? 1 : 8) - ent) / (binary ? 1.0 : 8.0))));
-        printf("Chi square distribution for %" PRIu64
-               " samples is %1.2f, and randomly\n",
-               totalc, chisq);
-        if (chip < 0.0001) {
-            printf("would exceed this value less than 0.01 percent of the "
-                   "times.\n\n");
-        } else if (chip > 0.9999) {
-            printf("would exceed this value more than than 99.99 percent of "
-                   "the times.\n\n");
+        if (totalc == 0) {
+            puts("Entropy: unavailable (no samples).");
+            puts("Optimum compression: unavailable (no samples).");
+            puts("Chi square: unavailable (no samples).");
+            puts("Arithmetic mean: unavailable (no samples).");
         } else {
-            printf("would exceed this value %1.2f percent of the times.\n\n",
-                   chip * 100);
+            printf("Entropy = %f bits per %s.\n", ent, samp);
+            printf("\nOptimum compression would reduce the size\n");
+            printf("of this %" PRIu64 " %s file by %" PRId16 " percent.\n\n",
+                   totalc, samp,
+                   (int16_t)(100 * ((binary ? 1 : 8) - ent) /
+                             (binary ? 1.0 : 8.0)));
+
+            const uint32_t bins = binary ? 2 : 256;
+            if (totalc < 5 * bins) {
+                printf("Chi square distribution for %" PRIu64
+                       " samples is %1.2f.\n",
+                       totalc, chisq);
+                puts("Chi square probability: unavailable "
+                     "(expected count below 5 per bin).\n");
+            } else {
+                const double chip = pochisq(chisq, bins - 1);
+                printf("Chi square distribution for %" PRIu64
+                       " samples is %1.2f, and randomly\n",
+                       totalc, chisq);
+                if (chip < 0.0001) {
+                    printf(
+                        "would exceed this value less than 0.01 percent of the "
+                        "times.\n\n");
+                } else if (chip > 0.9999) {
+                    printf("would exceed this value more than than 99.99 "
+                           "percent of "
+                           "the times.\n\n");
+                } else {
+                    printf("would exceed this value %1.2f percent of the "
+                           "times.\n\n",
+                           chip * 100);
+                }
+            }
+
+            printf(
+                "Arithmetic mean value of data %ss is %1.4f (%.1f = random).\n",
+                samp, mean, binary ? 0.5 : 127.5);
         }
-        printf("Arithmetic mean value of data %ss is %1.4f (%.1f = random).\n",
-               samp, mean, binary ? 0.5 : 127.5);
-        printf("Monte Carlo value for Pi is %1.9f (error %1.2f percent).\n",
-               montepi, 100.0 * (fabs(PI - montepi) / PI));
-        printf("Serial correlation coefficient is ");
-        if (scc >= -99999) {
-            printf("%1.6f (totally uncorrelated = 0.0).\n", scc);
+
+        if (isnan(montepi)) {
+            puts("Monte Carlo value for Pi: unavailable (requires at least 6 "
+                 "bytes).");
         } else {
-            printf("undefined (all values equal!).\n");
+            printf("Monte Carlo value for Pi is %1.9f (error %1.2f percent).\n",
+                   montepi, 100.0 * (fabs(PI - montepi) / PI));
+        }
+
+        printf("Serial correlation coefficient is ");
+        if (totalc < 2) {
+            puts("unavailable (requires at least 2 samples).");
+        } else if (isnan(scc)) {
+            puts("undefined (all values equal!).");
+        } else {
+            printf("%1.6f (totally uncorrelated = 0.0).\n", scc);
         }
     }
 
