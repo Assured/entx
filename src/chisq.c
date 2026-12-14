@@ -9,8 +9,7 @@
 */
 
 #include <math.h>
-#include <stdbool.h>
-#include <stdint.h>
+#include "randtest.h"
 
 /*HEADER
         Module:       z.c

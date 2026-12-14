@@ -7,6 +7,17 @@ evaluating pseudorandom number generators for encryption and
 statistical sampling applications, compression algorithms, and other
 applications where the information density of a file is of interest.
 
+## Build the C library
+
+Run `make library` to build `build/libentx.a`. Include `randtest.h`
+from `src/` and link the archive followed by the math library. For example,
+compile a caller with `cc -std=c99 -Isrc example.c build/libentx.a -lm`.
+
+Call `rt_init`, feed bytes with `rt_add`, and retrieve the statistics
+with `rt_end`. The current API keeps one analysis in progress at a time.
+The `ent` command links the same archive and provides file and stdin
+handling.
+
 ## Description
 
 **ent** performs a variety of tests on the stream of bytes in its input
