@@ -3,7 +3,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
 <head>
 <title>Pseudorandom Number Sequence Test Program</title>
-<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="author" content="John Walker" />
 <meta name="description" content="ENT: A Pseudorandom Number Sequence Test Program" />
 <meta name="keywords" content="pseudorandom, random, test, entropy" />
@@ -127,7 +127,7 @@ information density of a file is of interest.
 
 <h3>SYNOPSIS</h3>
 
-     <b>ent</b> [ <b>-b -c -f -t -u</b> ] [ <i>infile</i> ]
+     <b>ent</b> [ <b>-b -c -t -u</b> ] [ <i>infile</i> ]
 
 <h3>DESCRIPTION</h3>
 
@@ -286,16 +286,9 @@ The values calculated are as follows:
 <dt><b>-c</b></dt>  <dd>Print a table of the number of occurrences of
                each possible byte (or bit, if the <b>-b</b> option
                is also specified) value, and the fraction of the
-               overall file made up by that value.  Printable
-               characters in the ISO 8859-1 Latin-1 character set
-               are shown along with their decimal byte values.
-               In non-terse output mode, values with zero
-               occurrences are not printed.</dd>
-
-<dt><b>-f</b></dt>  <dd>Fold upper case letters to lower case before
-               computing statistics.  Folding is done based on the
-               ISO 8859-1 Latin-1 character set, with accented
-               letters correctly processed.</dd>
+               overall file made up by that value.  The human-readable output shows byte values in hexadecimal
+               and bit values as 0 or 1. Values with zero occurrences
+               appear only in CSV output.</dd>
 
 <dt><b>-t</b></dt>  <dd>Terse mode: output is written in Comma
                Separated Value (CSV) format, suitable for

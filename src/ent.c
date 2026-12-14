@@ -28,11 +28,9 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
-#include <ctype.h>
 #include <math.h>
 #include <unistd.h>
 
-#include "iso8859.h"
 #include "randtest.h"
 
 #ifdef M_PI
@@ -52,7 +50,6 @@ static void help(void) {
     printf("\n");
     printf("\n        Options:   -b   Treat input as a stream of bits");
     printf("\n                   -c   Print occurrence counts");
-    printf("\n                   -f   Fold upper to lower case letters");
     printf("\n                   -t   Terse output in CSV format");
     printf("\n                   -u   Print this message\n");
     printf("\nVersion " VERSION);
@@ -71,31 +68,34 @@ int main(int argc, char *argv[]) {
     double montepi, chip, scc, ent, mean, chisq;
     FILE *fp = stdin;
     bool counts = false; // Print character counts.
-    bool fold = false;   // Fold upper to lower.
     bool binary = false; // Treat input as a bitstream.
     bool terse = false;  // Print CSV.
 
-    while ((opt = getopt(argc, argv, "bcftuv?BCFTUV")) != -1) {
-        switch (toISOlower(opt)) {
+    while ((opt = getopt(argc, argv, "bctuv?BCTUV")) != -1) {
+        switch (opt) {
         case 'b':
+        case 'B':
             binary = true;
             break;
 
         case 'c':
+        case 'C':
             counts = true;
             break;
 
-        case 'f':
-            fold = true;
-            break;
-
         case 't':
+        case 'T':
             terse = true;
             break;
 
         case '?':
+            help();
+            return optopt != 0 ? 2 : 0;
+
         case 'u':
+        case 'U':
         case 'v':
+        case 'V':
             help();
             return 0;
         }
@@ -123,12 +123,7 @@ int main(int argc, char *argv[]) {
     /* Scan input file and count character occurrences */
 
     while ((oc = fgetc(fp)) != EOF) {
-        uint8_t ocb;
-
-        if (fold && isISOalpha(oc) && isISOupper(oc)) {
-            oc = toISOlower(oc);
-        }
-        ocb = (uint8_t)oc;
+        const uint8_t ocb = (uint8_t)oc;
         const uint8_t samples = binary ? 8 : 1;
         if (totalc > UINT64_MAX - samples) {
             fprintf(stderr, "Input exceeds the sample counter range.\n");
@@ -179,26 +174,20 @@ int main(int argc, char *argv[]) {
         if (terse) {
             printf("2,Value,Occurrences,Fraction\n");
         } else {
-            printf("Value Char Occurrences Fraction\n");
+            printf("Value Occurrences Fraction\n");
         }
         for (size_t i = 0; i < (binary ? 2U : 256U); i++) {
             if (terse) {
                 printf("3,%zu,%" PRIu64 ",%f\n", i, ccount[i],
                        ((double)ccount[i] / totalc));
-            } else {
-                if (ccount[i] > 0) {
-                    printf("%3zu   %c   %10" PRIu64 "   %f\n", i,
-                           /* The following expression shows ISO 8859-1
-                          Latin1 characters and blanks out other codes.
-                          The test for ISO space replaces the ISO
-                          non-blanking space (0xA0) with a regular
-                          ASCII space, guaranteeing it's rendered
-                          properly even when the font doesn't contain
-                          that character, which is the case with many
-                          X fonts. */
-                           (!isISOprint(i) || isISOspace(i)) ? ' ' : (int)i,
-                           ccount[i], ((double)ccount[i] / totalc));
+            } else if (ccount[i] > 0) {
+                if (binary) {
+                    printf("%4zu", i);
+                } else {
+                    printf("0x%02zX", i);
                 }
+                printf("   %10" PRIu64 "   %f\n", ccount[i],
+                       (double)ccount[i] / totalc);
             }
         }
         if (!terse) {
