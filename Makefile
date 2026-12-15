@@ -19,6 +19,7 @@ SOURCES = $(addprefix src/,$(OBJECT_NAMES:.o=.c))
 CLANG_FORMAT ?= clang-format
 CLANG_TIDY ?= clang-tidy
 CPPCHECK ?= cppcheck
+SHA256 = $(shell if command -v sha256sum >/dev/null 2>&1; then echo sha256sum; else echo 'shasum -a 256'; fi)
 PYTHON ?= python3
 TESTDATA_DIR ?= $(BUILD_DIR)/testdata
 TESTDATA_REPORT_DIR ?= $(BUILD_DIR)/testdata-report
@@ -44,7 +45,7 @@ $(BUILD_DIR):
 $(BUILD_DIR)/ent.o $(addprefix $(BUILD_DIR)/,$(LIBRARY_OBJECT_NAMES)): src/randtest.h
 $(BUILD_DIR)/ent.o $(BUILD_DIR)/compression.o: src/compression.h
 
-DISTFILES = Makefile LICENSE.md README.md ent.sha256 src/ent.c src/ent.html src/entest.mas \
+DISTFILES = Makefile LICENSE.md README.md entx.sha256 src/ent.c src/ent.html src/entest.mas \
 		src/randtest.c src/randtest.h src/compression.c src/compression.h \
 		tools/check-cli.sh tools/check-numeric.c tools/generate-testdata.py \
 		tools/check-testdata.py docs/reference-testdata.md \
@@ -68,7 +69,7 @@ zip:
 
 TESTFILE = src/figures/entitle.png
 
-.PHONY: dist zip check check-numeric check-cli generate-testdata check-testdata verify-checksum lint lint-clang-tidy lint-cppcheck format clean help
+.PHONY: dist zip check check-numeric check-cli generate-testdata check-testdata generate-checksum verify-checksum lint lint-clang-tidy lint-cppcheck format clean help
 
 help:
 	@printf '%s\n' \
@@ -80,7 +81,8 @@ help:
 		'make check-cli       Test the command-line output' \
 		'make generate-testdata Generate the reference corpus if needed' \
 		'make check-testdata  Run entx on the corpus and save a Markdown report' \
-		'make verify-checksum Compare build/entx with the historical ENT checksum' \
+		'make generate-checksum Write the SHA-256 of build/entx to entx.sha256' \
+		'make verify-checksum   Compare build/entx with entx.sha256' \
 		'make format          Format C sources and headers' \
 		'make lint            Run clang-tidy and cppcheck' \
 		'make lint-clang-tidy Run Clang static analysis and bug-prone checks' \
@@ -90,12 +92,12 @@ help:
 		'make clean           Remove build files, reference data, and reports' \
 		'make help            List available targets'
 
+generate-checksum: $(PROGRAM)
+	@checksum=$$(cd "$(BUILD_DIR)" && $(SHA256) "$(notdir $(PROGRAM))") && \
+		printf '%s\n' "$$checksum" > entx.sha256
+
 verify-checksum: $(PROGRAM)
-	@cd $(BUILD_DIR) && if command -v sha256sum >/dev/null 2>&1; then \
-		sed "s/  ent$$/  entx/" ../ent.sha256 | sha256sum -c -; \
-	else \
-		sed "s/  ent$$/  entx/" ../ent.sha256 | shasum -a 256 -c -; \
-	fi
+	@cd "$(BUILD_DIR)" && $(SHA256) -c "$(CURDIR)/entx.sha256"
 
 $(NUMERIC_TEST): tools/check-numeric.c src/randtest.h $(LIBRARY)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Isrc $< $(LIBRARY) -o $@ -lm
