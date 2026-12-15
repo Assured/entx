@@ -20,6 +20,9 @@ CLANG_FORMAT ?= clang-format
 CLANG_TIDY ?= clang-tidy
 CPPCHECK ?= cppcheck
 SHA256 = $(shell if command -v sha256sum >/dev/null 2>&1; then echo sha256sum; else echo 'shasum -a 256'; fi)
+PYTHON ?= python3
+TESTDATA_DIR ?= $(BUILD_DIR)/testdata
+TESTDATA_REPORT_DIR ?= $(BUILD_DIR)/testdata-report
 
 .PHONY: entx
 entx: $(PROGRAM)
@@ -44,17 +47,19 @@ $(BUILD_DIR)/ent.o $(BUILD_DIR)/compression.o: src/compression.h
 
 DISTFILES = Makefile LICENSE.md README.md entx.sha256 src/ent.c src/ent.html src/entest.mas \
 		src/randtest.c src/randtest.h src/compression.c src/compression.h \
-		tools/check-cli.sh tools/check-numeric.c \
+		tools/check-cli.sh tools/check-numeric.c tools/generate-testdata.py \
+		tools/check-testdata.py docs/reference-testdata.md \
 		src/chisq.c src/figures
 
 DISTNAME = entx-$(VERSION)
 
 dist:
 	rm -rf $(DISTNAME)
-	mkdir -p $(DISTNAME)/src $(DISTNAME)/tools
-	cp -pr $(filter-out src/% tools/%,$(DISTFILES)) $(DISTNAME)
+	mkdir -p $(DISTNAME)/src $(DISTNAME)/tools $(DISTNAME)/docs
+	cp -pr $(filter-out src/% tools/% docs/%,$(DISTFILES)) $(DISTNAME)
 	cp -pr $(filter src/%,$(DISTFILES)) $(DISTNAME)/src
 	cp -pr $(filter tools/%,$(DISTFILES)) $(DISTNAME)/tools
+	cp -pr $(filter docs/%,$(DISTFILES)) $(DISTNAME)/docs
 	tar cfvz $(DISTNAME).tar.gz $(DISTNAME)
 	rm -rf $(DISTNAME)
 
@@ -64,7 +69,7 @@ zip:
 
 TESTFILE = src/figures/entitle.png
 
-.PHONY: dist zip check check-numeric check-cli generate-checksum verify-checksum lint lint-clang-tidy lint-cppcheck format clean help
+.PHONY: dist zip check check-numeric check-cli generate-testdata check-testdata generate-checksum verify-checksum lint lint-clang-tidy lint-cppcheck format clean help
 
 help:
 	@printf '%s\n' \
@@ -74,6 +79,8 @@ help:
 		'make check           Run numeric and CLI tests' \
 		'make check-numeric   Test the library statistics' \
 		'make check-cli       Test the command-line output' \
+		'make generate-testdata Generate the reference corpus if needed' \
+		'make check-testdata  Run entx on the corpus and save a Markdown report' \
 		'make generate-checksum Write the SHA-256 of build/entx to entx.sha256' \
 		'make verify-checksum   Compare build/entx with entx.sha256' \
 		'make format          Format C sources and headers' \
@@ -82,7 +89,7 @@ help:
 		'make lint-cppcheck   Run cppcheck on the C sources' \
 		'make dist            Create the source tar.gz archive' \
 		'make zip             Create the source zip archive' \
-		'make clean           Remove generated files and the empty build directory' \
+		'make clean           Remove build files, reference data, and reports' \
 		'make help            List available targets'
 
 generate-checksum: $(PROGRAM)
@@ -104,6 +111,16 @@ check-numeric: $(NUMERIC_TEST)
 check-cli: $(PROGRAM)
 	@sh tools/check-cli.sh ./$(PROGRAM) $(TESTFILE) src/entest.mas
 
+generate-testdata:
+	@if test -f "$(TESTDATA_DIR)/manifest.json"; then \
+		printf '%s\n' "Using existing reference data in $(TESTDATA_DIR)"; \
+	else \
+		$(PYTHON) tools/generate-testdata.py "$(TESTDATA_DIR)"; \
+	fi
+
+check-testdata: $(PROGRAM) generate-testdata
+	$(PYTHON) tools/check-testdata.py "$(PROGRAM)" "$(TESTDATA_DIR)" "$(TESTDATA_REPORT_DIR)"
+
 format:
 	$(CLANG_FORMAT) -i $(SOURCES) $(wildcard src/*.h) tools/check-numeric.c
 
@@ -122,5 +139,6 @@ clean:
 	rm -f $(OBJECTS) $(LIBRARY) $(PROGRAM) $(NUMERIC_TEST) $(BUILD_DIR)/entest.bak \
 		$(OBJECT_NAMES) ent $(addprefix src/,$(OBJECT_NAMES)) src/ent \
 		$(DISTNAME) $(DISTNAME).tar.gz $(DISTNAME).zip random.zip $(BUILD_DIR)/ent
+	rm -rf "$(BUILD_DIR)/testdata" "$(BUILD_DIR)/testdata-report"
 	@rmdir "$(BUILD_DIR)" 2>/dev/null || true
 
