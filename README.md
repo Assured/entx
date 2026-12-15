@@ -207,6 +207,32 @@ the probability is reported only when the expected count is at least
 five per bin. CSV uses `NA` for unavailable values.
 
 
+## Markdown report and byte image
+
+Use `--markdown` to write a Markdown report to standard output. Use
+`--image FILE` to save a grayscale PNG. When both options are given,
+the report links to the image. Save the Markdown file in the directory
+from which you run entx so relative image links resolve.
+
+The image is 256 pixels wide. Each input byte supplies one grayscale
+pixel, from black (0) to white (255). The image shows up to the first
+65,536 bytes and pads unused pixels with black. The report analyzes
+the entire input.
+
+The following example uses `repeated-block.bin` from the generated
+reference data. Its 4 KiB block repeats every 16 rows in the image.
+In the report, the histogram estimates a size reduction of about
+0.53%, while zlib and bzip2 both reduce the size by more than 98%.
+
+```sh
+make
+make generate-testdata
+./build/entx --markdown --image repeated-block.png --zlib --bzip2 \
+    build/testdata/repeated-block.bin > report.md
+```
+
+![Grayscale byte image of repeated-block.bin](docs/repeated-block.png)
+
 ## Build
 
 Run `make` to build `build/entx`. The command-line program needs zlib and

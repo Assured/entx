@@ -262,3 +262,41 @@ for invalid in 0 -1 1x 999999999999999999999999999999; do
     grep -Fxq -e '--runs requires a positive integer in range.' "$scratch/invalid.err"
 done
 printf '%s\n' 'PASS CLI: --runs overrides the default and rejects invalid limits'
+
+# Markdown can combine the existing measurements with a relative PNG link.
+program_path=$(cd "$(dirname "$program")" && pwd -P)/$(basename "$program")
+(
+    cd "$scratch"
+    printf 'abcdef' > image-input.bin
+    "$program_path" --markdown --image 'byte image.png' --zlib --bzip2 \
+        image-input.bin > report.md
+    grep -Fxq '# entx report' report.md
+    grep -Fxq 'Input: image-input.bin' report.md
+    grep -Fxq 'Size: 6 bytes' report.md
+    grep -Fxq '## Compressibility' report.md
+    grep -q 'zlib (DEFLATE)' report.md
+    grep -q 'bzip2 (BWT)' report.md
+    grep -Fxq '![Grayscale byte image](byte%20image.png)' report.md
+    test "$(od -An -v -tu1 -N 8 'byte image.png' | xargs)" = '137 80 78 71 13 10 26 10'
+    test "$(od -An -v -tu1 -j 16 -N 10 'byte image.png' | xargs)" = '0 0 1 0 0 0 0 1 8 0'
+
+    "$program_path" --image stdin.png < image-input.bin > stdin.txt
+    grep -Fxq 'entx report for stdin (6 bytes)' stdin.txt
+    cmp 'byte image.png' stdin.png
+    if "$program_path" --image stdin.png /dev/null > overwrite.txt 2> overwrite.err; then
+        printf '%s\n' 'FAIL CLI: overwrote an existing PNG' >&2
+        exit 1
+    fi
+    cmp 'byte image.png' stdin.png
+
+    "$program_path" --markdown image-input.bin > markdown-only.md
+    if grep -Fq '## Byte image' markdown-only.md; then
+        printf '%s\n' 'FAIL CLI: linked a PNG without --image' >&2
+        exit 1
+    fi
+    if "$program_path" -t --markdown image-input.bin > mixed.out 2> mixed.err; then
+        printf '%s\n' 'FAIL CLI: accepted simultaneous CSV and Markdown output' >&2
+        exit 1
+    fi
+)
+printf '%s\n' 'PASS CLI: Markdown sections, PNG output, and independent format options'
