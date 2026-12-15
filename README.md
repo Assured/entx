@@ -128,6 +128,17 @@ The same per-position report is available in both byte and bit mode.
 CSV uses a type 6 header and eight type 7 records after the
 compressibility records.
 
+#### Byte run lengths
+
+A byte run is a contiguous sequence of identical input bytes. The
+report lists up to five distinct run lengths in descending order by
+default. Use `--runs N` to set a different limit, for example
+`entx --runs 10 FILE`. Each row shows how often that length occurred. A length that occurs once also
+has a byte value and a zero-based starting offset. The measure uses
+raw bytes in both byte and bit mode. CSV writes a type 10 header and
+type 11 result records. For empty input, CSV reports a count of zero
+and `NA` for the other fields.
+
 #### Chi-square Test
 The chi-square test is the most commonly used test for the randomness
 of data, and is extremely sensitive to errors in pseudorandom sequence
