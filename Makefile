@@ -5,7 +5,7 @@ VERSION = 1.4
 
 CC = gcc
 CFLAGS = -O3 -std=c99 -Wall -Wextra -Wpedantic
-CPPFLAGS += -D_XOPEN_SOURCE=700 -DVERSION=\"$(VERSION)\"
+CPPFLAGS += -D_XOPEN_SOURCE=700
 
 BUILD_DIR = build
 PROGRAM = $(BUILD_DIR)/entx
