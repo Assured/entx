@@ -27,6 +27,7 @@
 #include <stdint.h>
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include <unistd.h>
@@ -44,22 +45,22 @@
 /*  HELP  --  Print information on how to call  */
 
 static void help(void) {
-    printf("ent --  Test randomness of file.  Call with");
-    printf("\n            ent [options] [input-file]");
-    printf("\n");
-    printf("\n        Options:   -b   Treat input as a stream of bits");
-    printf("\n                   -c   Print occurrence counts");
-    printf("\n                   -t   Terse output in CSV format");
-    printf("\n                   --zlib    Measure compressibility with zlib "
-           "(DEFLATE).");
-    printf("\n                   --bzip2   Measure compressibility with bzip2 "
-           "(BWT).");
-    printf("\n                             Report compression ratios without "
-           "writing files.");
-    printf("\n                   -u   Print this message\n");
-    printf("\nVersion " VERSION);
-    printf("\nBy John Walker");
-    printf("\n   https://www.fourmilab.ch/\n");
+    puts("entx -- Analyze randomness and compressibility");
+    puts("\nUsage: entx [options] [input-file]");
+    puts("\nOptions:");
+    printf("  %-12s  %s\n", "-b", "Treat input as a stream of bits.");
+    printf("  %-12s  %s\n", "-c", "Print occurrence counts.");
+    printf("  %-12s  %s\n", "-t", "Report results in CSV format.");
+    printf("  %-12s  %s\n", "--zlib",
+           "Measure compressibility with zlib (DEFLATE).");
+    printf("  %-12s  %s\n", "--bzip2",
+           "Measure compressibility with bzip2 (BWT).");
+    printf("  %-12s  %s\n", "-h, --help", "Show this help (also -u).");
+    puts(
+        "\nCompression measurements report size ratios without writing files.");
+    puts("\nBased on Fourmilab ENT by John Walker.");
+    puts("entx changes by Joachim Strömbergson at Assured.");
+    puts("Licenses and attribution: see LICENSE.md.");
 }
 
 // Append a numeric CSV field or the explicit marker for an unavailable result.
@@ -246,6 +247,27 @@ static void print_bit_balance(const uint64_t ones[BIT_POSITIONS],
     }
 }
 
+// Identify the tool, input source, and number of actual input bytes.
+static void print_report_header(const char *source, uint64_t bytes_read,
+                                bool terse) {
+    if (terse) {
+        puts("8,Program,Input,Input-bytes");
+        printf("9,entx,\"");
+        for (const char *character = source; *character != '\0'; character++) {
+            if (*character == '"') {
+                putchar('"');
+            }
+            putchar((unsigned char)*character);
+        }
+        printf("\",%" PRIu64 "\n", bytes_read);
+    } else {
+        const char *separator = strrchr(source, '/');
+        const char *name = separator == NULL ? source : separator + 1;
+        printf("entx report for %s (%" PRIu64 " %s)\n\n", name, bytes_read,
+               bytes_read == 1 ? "byte" : "bytes");
+    }
+}
+
 /*  Main program  */
 
 int main(int argc, char *argv[]) {
@@ -255,6 +277,7 @@ int main(int argc, char *argv[]) {
     const char *samp;
     double montepi, scc, ent, mean, chisq;
     FILE *fp = stdin;
+    const char *source = "stdin";
     bool counts = false; // Print character counts.
     bool binary = false; // Treat input as a bitstream.
     bool terse = false;  // Print CSV.
@@ -262,12 +285,13 @@ int main(int argc, char *argv[]) {
     bool enable_bzip2 = false;
     enum { OPT_ZLIB = 256, OPT_BZIP2 };
     static const struct option options[] = {
+        {"help", no_argument, NULL, 'h'},
         {"zlib", no_argument, NULL, OPT_ZLIB},
         {"bzip2", no_argument, NULL, OPT_BZIP2},
         {0, 0, NULL, 0},
     };
 
-    while ((opt = getopt_long(argc, argv, "bctuv?BCTUV", options, NULL)) !=
+    while ((opt = getopt_long(argc, argv, "bchtuv?BCTUV", options, NULL)) !=
            -1) {
         switch (opt) {
         case 'b':
@@ -297,6 +321,7 @@ int main(int argc, char *argv[]) {
             help();
             return optind > 0 && strcmp(argv[optind - 1], "-?") == 0 ? 0 : 2;
 
+        case 'h':
         case 'u':
         case 'U':
         case 'v':
@@ -316,6 +341,7 @@ int main(int argc, char *argv[]) {
             printf("Cannot open file %s\n", argv[optind]);
             return 2;
         }
+        source = argv[optind];
     }
 
     samp = binary ? "bit" : "byte";
@@ -367,6 +393,18 @@ int main(int argc, char *argv[]) {
                 "The Monte Carlo estimate requires at least 6 bytes.\n",
                 bytes_read, bytes_read == 1 ? "byte" : "bytes");
     }
+
+    char *absolute_path = NULL;
+    if (terse && optind < argc) {
+        absolute_path = realpath(source, NULL);
+        if (absolute_path == NULL) {
+            perror("Unable to resolve input path");
+            return 2;
+        }
+    }
+    print_report_header(absolute_path == NULL ? source : absolute_path,
+                        bytes_read, terse);
+    free(absolute_path);
 
     if (terse) {
         printf("0,File-%ss,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-"

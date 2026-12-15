@@ -1,18 +1,25 @@
-# ENT — Fourmilab Random Sequence Tester
+# entx — ENT Extended
 
-The [Fourmilab Random Sequence Tester](https://www.fourmilab.ch/random/),
-**ent**, applies various tests to sequences of bytes stored in files
-and reports the results of those tests. The program is useful for
-evaluating pseudorandom number generators for encryption and
-statistical sampling applications, compression algorithms, and other
-applications where the information density of a file is of interest.
+`entx` analyzes randomness and compressibility in files or byte streams.
+It is based on John Walker's [Fourmilab ENT](https://www.fourmilab.ch/random/).
+Joachim Strömbergson at Assured made the changes for this fork.
+Original entx code contributions are available under
+[BSD 2-Clause](LICENSE.md#bsd-2-clause-license). Fourmilab ENT is under
+CC BY-SA 4.0. See [LICENSE.md](LICENSE.md) for attribution and the
+terms for distributing the adapted work.
 
 ## Build
 
-Run `make` to build `build/ent`. The command-line program needs zlib and
+Run `make` to build `build/entx`. The command-line program needs zlib and
 libbzip2 development headers and libraries. On Ubuntu, install
 `zlib1g-dev` and `libbz2-dev`. On macOS, they are provided by the system
 SDK.
+
+Run `./build/entx --help` or `./build/entx -h` for options. Pass a file
+path or omit it to read from stdin. The report starts with the program
+name, input filename (without its path) or `stdin`, and the number of
+input bytes, even in bit mode. CSV begins with type 8 and type 9
+records and includes the absolute path and filename, or `stdin`.
 
 ## Build the C library
 
@@ -22,7 +29,7 @@ compile a caller with `cc -std=c99 -Isrc example.c build/libentx.a -lm`.
 
 Call `rt_init`, feed bytes with `rt_add`, and retrieve the statistics
 with `rt_end`. The current API keeps one analysis in progress at a time.
-The `ent` command links the same archive and provides file and stdin
+The `entx` command links the same archive and provides file and stdin
 handling.
 
 ## Run the regression tests
@@ -37,12 +44,12 @@ Run both suites with `make check`, or run either one on its own.
   checks that unavailable values are returned as `NaN` and reports how
   many cases passed.
 - `make check-cli` runs [tools/check-cli.sh](tools/check-cli.sh) against
-  `build/ent`. It checks text and CSV layout, decimal precision,
+  `build/entx`. It checks text and CSV layout, decimal precision,
   unavailable values, and diagnostics for short input from a file or stdin.
 
 ## Description
 
-**ent** performs a variety of tests on the stream of bytes in its input
+**entx** performs a variety of tests on the stream of bytes in its input
 file (or standard input if no input file is specified) and produces
 output as follows on the standard output stream:
 
@@ -77,13 +84,13 @@ compression format's overhead.
 
 #### Compressibility
 
-By default, `ent FILE` reports the histogram estimate next to entropy.
+By default, `entx FILE` reports the histogram estimate next to entropy.
 Use `--zlib` to measure a complete zlib stream (DEFLATE, default level)
 or `--bzip2` to measure a bzip2 stream (BWT, 900 kB blocks). Use both
 flags to compare both methods:
 
 ```sh
-ent --zlib --bzip2 FILE
+entx --zlib --bzip2 FILE
 ```
 
 Either option can make the analysis take substantially longer,

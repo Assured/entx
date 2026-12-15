@@ -6,6 +6,7 @@ fixture=$2
 reference=$3
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+scratch=$(cd "$scratch" && pwd -P)
 
 # Keep labels, columns, and decimal precision while ignoring floating-point values.
 normalize_report() {
@@ -13,6 +14,7 @@ normalize_report() {
         {
             line = $0
             result = ""
+            sub(/^9,entx,".*\/src\/figures\/entitle[.]png",/, "9,entx,\"src/figures/entitle.png\",", line)
             if (line ~ /^5,(zlib|bzip2)/ || line ~ /^  (zlib|bzip2)/) {
                 gsub(/[-+]?[0-9]+/, "N", line)
                 print line
@@ -44,6 +46,8 @@ for flags in '' -c -b -bc -t -ct -bt -bct; do
     fi
 done > "$scratch/fixture.out" 2> "$scratch/fixture.err"
 test ! -s "$scratch/fixture.err"
+fixture_path=$(cd "$(dirname "$fixture")" && pwd -P)/$(basename "$fixture")
+grep -Fq "9,entx,\"$fixture_path\"," "$scratch/fixture.out"
 normalize_report "$reference" > "$scratch/reference-format"
 normalize_report "$scratch/fixture.out" > "$scratch/actual-format"
 diff "$scratch/reference-format" "$scratch/actual-format"
@@ -54,7 +58,7 @@ check_csv_row() {
     sample_count=$2
     expected_fields=$3
     awk -F, -v count="$sample_count" -v fields="$expected_fields" '
-        NR == 2 {
+        $1 == "1" {
             found = 1
             if (NF != 7 || $1 != "1" || $2 != count) exit 1
             for (i = 3; i <= 7; i++) {
@@ -78,13 +82,18 @@ check_input() {
     printf '%b' "$input" > "$scratch/input"
     "$program" -t "$scratch/input" > "$scratch/file.csv" 2> "$scratch/file.err"
     "$program" -t < "$scratch/input" > "$scratch/stdin.csv" 2> "$scratch/stdin.err"
-    diff "$scratch/file.csv" "$scratch/stdin.csv"
+    grep -Fxq '8,Program,Input,Input-bytes' "$scratch/file.csv"
+    grep -Fxq "9,entx,\"$scratch/input\",$length" "$scratch/file.csv"
+    grep -Fxq "9,entx,\"stdin\",$length" "$scratch/stdin.csv"
+    tail -n +3 "$scratch/file.csv" > "$scratch/file-data.csv"
+    tail -n +3 "$scratch/stdin.csv" > "$scratch/stdin-data.csv"
+    diff "$scratch/file-data.csv" "$scratch/stdin-data.csv"
     diff "$scratch/file.err" "$scratch/stdin.err"
+    unit=bytes
+    if [ "$length" -eq 1 ]; then
+        unit=byte
+    fi
     if [ "$length" -lt 6 ]; then
-        unit=bytes
-        if [ "$length" -eq 1 ]; then
-            unit=byte
-        fi
         grep -Fxq "Input too short: read $length $unit. The Monte Carlo estimate requires at least 6 bytes." "$scratch/file.err"
     else
         test ! -s "$scratch/file.err"
@@ -93,6 +102,7 @@ check_input() {
 
     "$program" -c "$scratch/input" > "$scratch/report" 2> "$scratch/report.err"
     diff "$scratch/file.err" "$scratch/report.err"
+    grep -Fxq "entx report for input ($length $unit)" "$scratch/report"
     for line in "$@"; do
         grep -Fxq "$line" "$scratch/report"
     done
@@ -195,3 +205,15 @@ BALANCE
 diff "$scratch/balance-expected" "$scratch/balance-actual"
 test "$(grep -Ec '^7,[0-7],0,0,NA,NA$' "$scratch/empty-histogram.csv")" -eq 8
 printf '%s\n' 'PASS CLI: bit balance by position in byte and bit mode'
+
+# Verify both help flags and the CSV quoting of a filename.
+"$program" -h > "$scratch/help-short" 2> "$scratch/help.err"
+test ! -s "$scratch/help.err"
+"$program" --help > "$scratch/help-long" 2> "$scratch/help.err"
+test ! -s "$scratch/help.err"
+diff "$scratch/help-short" "$scratch/help-long"
+grep -Fxq 'Usage: entx [options] [input-file]' "$scratch/help-long"
+printf 'abcdef' > "$scratch/input,\"quoted"
+"$program" -t "$scratch/input,\"quoted" > "$scratch/quoted.csv"
+grep -Fxq "9,entx,\"$scratch/input,\"\"quoted\",6" "$scratch/quoted.csv"
+printf '%s\n' 'PASS CLI: report header, quoted filenames, and help flags'
