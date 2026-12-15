@@ -5,21 +5,31 @@
 
 enum { OUTPUT_SIZE = 8192 };
 
-// Release both compressor contexts, including after a streaming error.
+// Release the selected compressor contexts, including after a streaming error.
 void compression_destroy(struct compression *state) {
-    deflateEnd(&state->zlib_stream);
-    BZ2_bzCompressEnd(&state->bzip2_stream);
+    if (state->zlib_enabled) {
+        deflateEnd(&state->zlib_stream);
+    }
+    if (state->bzip2_enabled) {
+        BZ2_bzCompressEnd(&state->bzip2_stream);
+    }
 }
 
-// Initialize zlib with its default level and bzip2 with 900 kB blocks.
-bool compression_init(struct compression *state) {
-    if (deflateInit(&state->zlib_stream, Z_DEFAULT_COMPRESSION) != Z_OK) {
+// Initialize the selected streams and release zlib if bzip2 setup fails.
+bool compression_init(struct compression *state, bool enable_zlib,
+                      bool enable_bzip2) {
+    if (enable_zlib &&
+        deflateInit(&state->zlib_stream, Z_DEFAULT_COMPRESSION) != Z_OK) {
         return false;
     }
-    if (BZ2_bzCompressInit(&state->bzip2_stream, 9, 0, 0) != BZ_OK) {
-        deflateEnd(&state->zlib_stream);
+    state->zlib_enabled = enable_zlib;
+
+    if (enable_bzip2 &&
+        BZ2_bzCompressInit(&state->bzip2_stream, 9, 0, 0) != BZ_OK) {
+        compression_destroy(state);
         return false;
     }
+    state->bzip2_enabled = enable_bzip2;
     return true;
 }
 
@@ -91,17 +101,28 @@ bool compression_update(struct compression *state, uint8_t *input,
         return false;
     }
 
-    state->zlib_stream.next_in = input;
-    state->zlib_stream.avail_in = (unsigned int)length;
-    state->bzip2_stream.next_in = (char *)input;
-    state->bzip2_stream.avail_in = (unsigned int)length;
+    if (state->zlib_enabled) {
+        state->zlib_stream.next_in = input;
+        state->zlib_stream.avail_in = (unsigned int)length;
+        if (!pump_zlib(state, Z_NO_FLUSH)) {
+            return false;
+        }
+    }
 
-    return pump_zlib(state, Z_NO_FLUSH) && pump_bzip2(state, BZ_RUN);
+    if (state->bzip2_enabled) {
+        state->bzip2_stream.next_in = (char *)input;
+        state->bzip2_stream.avail_in = (unsigned int)length;
+        if (!pump_bzip2(state, BZ_RUN)) {
+            return false;
+        }
+    }
+    return true;
 }
 
-// Finish both complete streams, including their end markers.
+// Finish the selected streams, counting their format trailers.
 bool compression_finish(struct compression *state) {
     state->zlib_stream.next_in = NULL;
     state->bzip2_stream.next_in = NULL;
-    return pump_zlib(state, Z_FINISH) && pump_bzip2(state, BZ_FINISH);
+    return (!state->zlib_enabled || pump_zlib(state, Z_FINISH)) &&
+           (!state->bzip2_enabled || pump_bzip2(state, BZ_FINISH));
 }

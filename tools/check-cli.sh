@@ -19,7 +19,7 @@ normalize_report() {
                 next
             }
             if (line ~ /^  (Byte|Bit) histogram estimate/) {
-                gsub(/[-+]?[0-9]+[.][0-9]+/, "N", line)
+                gsub(/[-+]?[0-9]+([.][0-9]+)?([eE][-+]?[0-9]+)?/, "N", line)
                 gsub(/ +/, " ", line)
                 print line
                 next
@@ -132,22 +132,22 @@ check_csv_row "$scratch/bits.csv" 8 NNN-N
 
 # Only the histogram estimate is present unless compression is requested.
 if grep -q '^5,.*measured,' "$scratch/empty-histogram.csv"; then
-    echo 'Unexpected measured compression without --compress.' >&2
+    echo 'Unexpected measured compression without --zlib or --bzip2.' >&2
     exit 1
 fi
 
 # Empty input still produces complete compressed streams, with no percentage.
-"$program" --compress -t /dev/null > "$scratch/empty-histogram.csv" 2> "$scratch/empty-histogram.err"
+"$program" --zlib --bzip2 -t /dev/null > "$scratch/empty-histogram.csv" 2> "$scratch/empty-histogram.err"
 grep -Fxq '5,byte histogram,estimated,0,NA,NA,NA,NA' "$scratch/empty-histogram.csv"
 grep -Eq '^5,zlib [(]DEFLATE[)],measured,0,[1-9][0-9]*,[+][1-9][0-9]*,NA,NA$' "$scratch/empty-histogram.csv"
 grep -Eq '^5,bzip2 [(]BWT[)],measured,0,[1-9][0-9]*,[+][1-9][0-9]*,NA,NA$' "$scratch/empty-histogram.csv"
 
 # Exercise more than one input chunk and confirm that bit mode affects only the estimate.
 awk 'BEGIN { for (i = 0; i < 8192; i++) printf "AB" }' > "$scratch/periodic"
-"$program" --compress -t "$scratch/periodic" > "$scratch/compression.csv"
-"$program" --compress -bt < "$scratch/periodic" > "$scratch/compression-bits.csv"
+"$program" --zlib --bzip2 -t "$scratch/periodic" > "$scratch/compression.csv"
+"$program" --zlib --bzip2 -bt < "$scratch/periodic" > "$scratch/compression-bits.csv"
 grep -Fxq '4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio' "$scratch/compression.csv"
-grep -Fxq '5,byte histogram,estimated,16384,2048.000000,-14336.000000,-87.500000,0.125000' "$scratch/compression.csv"
+grep -Fxq '5,byte histogram,estimated,16384,2048.00,-14336.00,-87.500000,0.125000' "$scratch/compression.csv"
 awk -F, '
     $1 == 5 && $3 == "measured" {
         if (NF != 8 || $4 != 16384 || $5 <= 0 || $5 >= $4 ||
@@ -161,8 +161,15 @@ awk -F, '
 grep '^5,.*measured,' "$scratch/compression.csv" > "$scratch/measured"
 grep '^5,.*measured,' "$scratch/compression-bits.csv" > "$scratch/measured-bits"
 diff "$scratch/measured" "$scratch/measured-bits"
-"$program" --compress "$scratch/periodic" > "$scratch/compression.txt"
+for method in zlib bzip2; do
+    "$program" "--$method" -t "$scratch/periodic" > "$scratch/individual.csv"
+    grep '^5,.*measured,' "$scratch/individual.csv" > "$scratch/individual-measured"
+    grep "^5,$method " "$scratch/measured" > "$scratch/expected-measured"
+    diff "$scratch/expected-measured" "$scratch/individual-measured"
+done
+"$program" --zlib --bzip2 "$scratch/periodic" > "$scratch/compression.txt"
 grep -Eq '^  Method +Output [(]bytes[)] +Change [(]bytes[)] +Change [(]%[)] +Ratio$' "$scratch/compression.txt"
+grep -Eq '^  Byte histogram estimate +2048[.]00 +-14336[.]00 +-87[.]5 +0[.]1250$' "$scratch/compression.txt"
 grep -Eq '^  zlib [(]DEFLATE[)] +[0-9]+ +-[0-9]+ +-[0-9]+[.][0-9]{6} +[0-9]+[.][0-9]{6}$' "$scratch/compression.txt"
 grep -Eq '^  bzip2 [(]BWT[)] +[0-9]+ +-[0-9]+ +-[0-9]+[.][0-9]{6} +[0-9]+[.][0-9]{6}$' "$scratch/compression.txt"
 printf '%s\n' 'PASS CLI: histogram estimate and optional zlib/bzip2 metrics'

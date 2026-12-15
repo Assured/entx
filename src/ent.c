@@ -50,12 +50,12 @@ static void help(void) {
     printf("\n        Options:   -b   Treat input as a stream of bits");
     printf("\n                   -c   Print occurrence counts");
     printf("\n                   -t   Terse output in CSV format");
-    puts("\n                   --compress   Measure compressibility with zlib "
-         "and bzip2.");
-    printf("                                Report compressed-to-input size "
-           "ratios "
-           "and size changes.\n");
-    printf("                                No compressed files are written.");
+    printf("\n                   --zlib    Measure compressibility with zlib "
+           "(DEFLATE).");
+    printf("\n                   --bzip2   Measure compressibility with bzip2 "
+           "(BWT).");
+    printf("\n                             Report compression ratios without "
+           "writing files.");
     printf("\n                   -u   Print this message\n");
     printf("\nVersion " VERSION);
     printf("\nBy John Walker");
@@ -71,7 +71,7 @@ static void print_csv_measure(double value) {
     }
 }
 
-// Read each byte once, feeding the histogram, statistics, and both compressors.
+// Read each byte once, feeding the histogram, statistics, and the selected compressors.
 static bool read_input(FILE *fp, bool binary, uint64_t *totalc,
                        uint64_t ccount[256], struct compression *compression) {
     uint8_t input[8192];
@@ -109,7 +109,7 @@ static bool read_input(FILE *fp, bool binary, uint64_t *totalc,
         rt_add(input, length);
         if (compression != NULL &&
             !compression_update(compression, input, length)) {
-            fprintf(stderr, "Unable to compress input with zlib and bzip2.\n");
+            fprintf(stderr, "Unable to compress input.\n");
             return false;
         }
         if (length < sizeof input) {
@@ -168,8 +168,11 @@ static void print_compression(uint64_t input_bytes, double entropy, bool binary,
         puts("4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-"
              "percent,Compression-ratio");
         printf("5,%s,estimated,%" PRIu64, method, input_bytes);
-        print_csv_measure(estimated_bytes);
-        print_csv_measure(change_bytes);
+        if (isnan(estimated_bytes)) {
+            printf(",NA,NA");
+        } else {
+            printf(",%.2f,%+.2f", estimated_bytes, change_bytes);
+        }
         print_csv_measure(change_percent);
         print_csv_measure(fraction);
         putchar('\n');
@@ -183,17 +186,20 @@ static void print_compression(uint64_t input_bytes, double entropy, bool binary,
             printf("  %-26s %20s %20s %15s %12s\n", label, "NA", "NA", "NA",
                    "NA");
         } else {
-            printf("  %-26s %20.6f %+20.6f", label, estimated_bytes,
-                   change_bytes);
-            print_compression_rates(change_percent, fraction);
+            printf("  %-26s %20.2f %+20.2f %+15.4g %12.4f\n", label,
+                   estimated_bytes, change_bytes, change_percent, fraction);
         }
     }
 
     if (state != NULL) {
-        print_measured_compression("zlib (DEFLATE)", input_bytes,
-                                   state->zlib_bytes, terse);
-        print_measured_compression("bzip2 (BWT)", input_bytes,
-                                   state->bzip2_bytes, terse);
+        if (state->zlib_enabled) {
+            print_measured_compression("zlib (DEFLATE)", input_bytes,
+                                       state->zlib_bytes, terse);
+        }
+        if (state->bzip2_enabled) {
+            print_measured_compression("bzip2 (BWT)", input_bytes,
+                                       state->bzip2_bytes, terse);
+        }
     }
 }
 
@@ -206,13 +212,15 @@ int main(int argc, char *argv[]) {
     const char *samp;
     double montepi, scc, ent, mean, chisq;
     FILE *fp = stdin;
-    bool counts = false;   // Print character counts.
-    bool binary = false;   // Treat input as a bitstream.
-    bool terse = false;    // Print CSV.
-    bool compress = false; // Measure compressed stream sizes.
-    enum { OPT_COMPRESS = 256 };
+    bool counts = false; // Print character counts.
+    bool binary = false; // Treat input as a bitstream.
+    bool terse = false;  // Print CSV.
+    bool enable_zlib = false;
+    bool enable_bzip2 = false;
+    enum { OPT_ZLIB = 256, OPT_BZIP2 };
     static const struct option options[] = {
-        {"compress", no_argument, NULL, OPT_COMPRESS},
+        {"zlib", no_argument, NULL, OPT_ZLIB},
+        {"bzip2", no_argument, NULL, OPT_BZIP2},
         {0, 0, NULL, 0},
     };
 
@@ -234,8 +242,12 @@ int main(int argc, char *argv[]) {
             terse = true;
             break;
 
-        case OPT_COMPRESS:
-            compress = true;
+        case OPT_ZLIB:
+            enable_zlib = true;
+            break;
+
+        case OPT_BZIP2:
+            enable_bzip2 = true;
             break;
 
         case '?':
@@ -268,8 +280,10 @@ int main(int argc, char *argv[]) {
     rt_init(binary);
 
     struct compression compression = {0};
-    if (compress && !compression_init(&compression)) {
-        fprintf(stderr, "Unable to initialize zlib and bzip2.\n");
+    const bool compress = enable_zlib || enable_bzip2;
+    if (compress &&
+        !compression_init(&compression, enable_zlib, enable_bzip2)) {
+        fprintf(stderr, "Unable to initialize compression.\n");
         fclose(fp);
         return 2;
     }
@@ -280,7 +294,7 @@ int main(int argc, char *argv[]) {
         const bool finished = read_ok && compression_finish(&compression);
         compression_destroy(&compression);
         if (read_ok && !finished) {
-            fprintf(stderr, "Unable to finish zlib and bzip2 compression.\n");
+            fprintf(stderr, "Unable to finish compression.\n");
             return 2;
         }
     }
@@ -311,6 +325,8 @@ int main(int argc, char *argv[]) {
         print_csv_measure(montepi);
         print_csv_measure(scc);
         putchar('\n');
+        print_compression(bytes_read, ent, binary,
+                          compress ? &compression : NULL, terse);
     }
 
     /* Print bin counts if requested */
@@ -351,12 +367,17 @@ int main(int argc, char *argv[]) {
     if (!terse) {
         if (totalc == 0) {
             puts("Entropy: unavailable (no samples).");
+        } else {
+            printf("Entropy = %f bits per %s.\n", ent, samp);
+        }
+        print_compression(bytes_read, ent, binary,
+                          compress ? &compression : NULL, terse);
+        putchar('\n');
+
+        if (totalc == 0) {
             puts("Chi square: unavailable (no samples).");
             puts("Arithmetic mean: unavailable (no samples).");
         } else {
-            printf("Entropy = %f bits per %s.\n", ent, samp);
-            putchar('\n');
-
             const uint32_t bins = binary ? 2 : 256;
             if (totalc < 5 * bins) {
                 printf("Chi square distribution for %" PRIu64
@@ -406,9 +427,6 @@ int main(int argc, char *argv[]) {
             printf("%1.6f (totally uncorrelated = 0.0).\n", scc);
         }
     }
-
-    print_compression(bytes_read, ent, binary, compress ? &compression : NULL,
-                      terse);
 
     return 0;
 }

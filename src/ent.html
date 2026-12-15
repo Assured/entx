@@ -359,16 +359,17 @@ the <em>file_length</em> field in the type 1 record).
     The byte or bit histogram estimates a compressed size as the sample
     count times the entropy per sample, divided by eight. This estimate
     uses symbol frequencies and ignores their order and format overhead.
-    With <b>--compress</b>, the program also measures complete zlib and bzip2 streams on the
+    Use <b>--zlib</b> or <b>--bzip2</b> to measure a complete compressed
+    stream. Both flags can be used together. The compressors receive the
     original bytes, including in bit mode. The report shows the input
     and output sizes, signed changes in bytes and percent, and the
     compression ratio (output bytes divided by input bytes).
 </p>
 
 <p>
-    CSV includes a type 4 compression header and a type 5 record for
-    the histogram estimate. The two measured records follow when
-    <b>--compress</b> is specified. The columns are
+    After the main statistics record, CSV includes a type 4 compression
+    header and a type 5 histogram estimate. Each selected compressor
+    adds a type 5 record. The columns are
     method, kind, input bytes, output bytes, change in bytes, and percent
     change, and compression ratio. A positive change indicates growth. Unavailable values
     appear as <code>NA</code>.
