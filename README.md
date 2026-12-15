@@ -23,9 +23,13 @@ also clean up and modernize the code, adds ci testing to ensure that
 the application works. One way this is done is to add the generation
 of a number of general and specific test programs.
 
-**entx** performs its tests on the stream of bytes on a given file (or
-standard input if no input file is specified) and produces a short and
-compact report;
+The tool has also been split into a library that accepts bytes and
+updates statistics, and a front end that handles commands and produce
+reports.
+
+**entx** performs its tests on a stream of bytes from a given file, or
+from stdin. Analyzis is performed in one pass and the tool produces a
+short and compact report;
 
 ```
 entx report for repeated-block.bin (1048576 bytes)
@@ -120,11 +124,13 @@ compressibility records.
 A byte run is a contiguous sequence of identical input bytes. The
 report lists up to five distinct run lengths in descending order by
 default. Use `--runs N` to set a different limit, for example
-`entx --runs 10 FILE`. Each row shows how often that length occurred. A length that occurs once also
-has a byte value and a zero-based starting offset. The measure uses
-raw bytes in both byte and bit mode. CSV writes a type 10 header and
-type 11 result records. For empty input, CSV reports a count of zero
-and `NA` for the other fields.
+`entx --runs 10 FILE`. Each row shows how often that length occurred.
+
+A length that occurs once also has a byte value and a zero-based
+starting offset. The measure uses raw bytes in both byte and bit
+mode. CSV writes a type 10 header and type 11 result records. For
+empty input, CSV reports a count of zero and `NA` for the other
+fields.
 
 #### Chi-square Test
 The chi-square test is the most commonly used test for the randomness
@@ -132,12 +138,14 @@ of data, and is extremely sensitive to errors in pseudorandom sequence
 generators. The chi-square distribution is calculated for the stream of
 bytes in the file and expressed as an absolute number and a percentage
 which indicates how frequently a truly random sequence would exceed the
-value calculated. We interpret the percentage as the degree to which
-the sequence tested is suspected of being non-random. If the percentage
-is greater than 99% or less than 1%, the sequence is almost certainly
-not random. If the percentage is between 99% and 95% or between 1% and
-5%, the sequence is suspect. Percentages between 90% and 95% and 5% and
-10% indicate the sequence is “almost suspect”. Note that our JPEG file,
+value calculated.
+
+We interpret the percentage as the degree to which the sequence tested
+is suspected of being non-random. If the percentage is greater than
+99% or less than 1%, the sequence is almost certainly not random. If
+the percentage is between 99% and 95% or between 1% and 5%, the
+sequence is suspect. Percentages between 90% and 95% and 5% and 10%
+indicate the sequence is “almost suspect”. Note that our JPEG file,
 while very dense in information, is far from random as revealed by the
 chi-square test.
 
@@ -177,9 +185,10 @@ Each successive sequence of six bytes is used as 24 bit X and Y
 co-ordinates within a square.  If the distance of the
 randomly-generated point is less than the radius of a circle inscribed
 within the square, the six-byte sequence is considered a “hit”.  The
-percentage of hits can be used to calculate the value of π.  For very
-large streams (this approximation converges very slowly), the value
-will approach the correct value of π if the sequence is close to
+percentage of hits can be used to calculate the value of π.
+
+For very large streams (this approximation converges very slowly), the
+value will approach the correct value of π if the sequence is close to
 random.  A 500000 byte file created by radioactive decay yielded:
 
     Monte Carlo value for Pi is 3.143580574 (error 0.06 percent).
@@ -189,9 +198,11 @@ This quantity measures the extent to which each byte in the file
 depends upon the previous byte. For random sequences, this value (which
 can be positive or negative) will, of course, be close to zero.  A
 non-random byte stream such as a C program will yield a serial
-correlation coefficient on the order of 0.5.  Wildly predictable data
-such as uncompressed bitmaps will exhibit serial correlation
-coefficients approaching 1.  See [Knuth, pp. 64–65] for more details.
+correlation coefficient on the order of 0.5.
+
+Wildly predictable data such as uncompressed bitmaps will exhibit
+serial correlation coefficients approaching 1.  See [Knuth, pp. 64–65]
+for more details.
 
 
 ### Input Rules
