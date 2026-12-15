@@ -51,7 +51,7 @@ DISTFILES = Makefile LICENSE.md README.md entx.sha256 src/ent.c src/ent.html src
 		src/randtest.c src/randtest.h src/compression.c src/compression.h \
 		src/byte_image.c src/byte_image.h \
 		tools/check-cli.sh tools/check-numeric.c tools/generate-testdata.py \
-		tools/check-testdata.py docs/reference-testdata.md \
+		tools/check-testdata.py docs/reference-testdata.md docs/repeated-block.png \
 		src/chisq.c src/figures
 
 DISTNAME = entx-$(VERSION)
