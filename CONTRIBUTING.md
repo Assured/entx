@@ -1,4 +1,4 @@
-# Contributing to Fourmilab Random Sequence Tester
+# Contributing to entx
 
 You're welcome to use this repository as the starting point for your
 own developments.  If you've found and fixed a bug or developed a new

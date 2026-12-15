@@ -1,3 +1,5 @@
+entx report for entitle.png (9267 bytes)
+
 Entropy = 7.944368 bits per byte.
 
 Compressibility (9267 input bytes)
@@ -21,6 +23,8 @@ would exceed this value less than 0.01 percent of the times.
 Arithmetic mean value of data bytes is 126.7298 (127.5 = random).
 Monte Carlo value for Pi is 3.170984456 (error 0.94 percent).
 Serial correlation coefficient is 0.059129 (totally uncorrelated = 0.0).
+entx report for entitle.png (9267 bytes)
+
 Value Occurrences Fraction
 0x00           46   0.004964
 0x01           40   0.004316
@@ -304,6 +308,8 @@ would exceed this value less than 0.01 percent of the times.
 Arithmetic mean value of data bytes is 126.7298 (127.5 = random).
 Monte Carlo value for Pi is 3.170984456 (error 0.94 percent).
 Serial correlation coefficient is 0.059129 (totally uncorrelated = 0.0).
+entx report for entitle.png (9267 bytes)
+
 Entropy = 0.999920 bits per bit.
 
 Compressibility (9267 input bytes)
@@ -327,6 +333,8 @@ would exceed this value 0.41 percent of the times.
 Arithmetic mean value of data bits is 0.4947 (0.5 = random).
 Monte Carlo value for Pi is 3.170984456 (error 0.94 percent).
 Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
+entx report for entitle.png (9267 bytes)
+
 Value Occurrences Fraction
    0        37459   0.505274
    1        36677   0.494726
@@ -356,6 +364,8 @@ would exceed this value 0.41 percent of the times.
 Arithmetic mean value of data bits is 0.4947 (0.5 = random).
 Monte Carlo value for Pi is 3.170984456 (error 0.94 percent).
 Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
+8,Program,Input,Input-bytes
+9,entx,"src/figures/entitle.png",9267
 0,File-bytes,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
 1,9267,7.944368,777.830042,126.729794,3.170984,0.059129
 4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
@@ -369,6 +379,8 @@ Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
 7,5,9267,4578,49.401101,-1.153064
 7,6,9267,4589,49.519801,-0.924529
 7,7,9267,4628,49.940650,-0.114268
+8,Program,Input,Input-bytes
+9,entx,"src/figures/entitle.png",9267
 0,File-bytes,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
 1,9267,7.944368,777.830042,126.729794,3.170984,0.059129
 4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
@@ -639,6 +651,8 @@ Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
 3,253,23,0.002482
 3,254,24,0.002590
 3,255,29,0.003129
+8,Program,Input,Input-bytes
+9,entx,"src/figures/entitle.png",9267
 0,File-bits,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
 1,74136,0.999920,8.248678,0.494726,3.170984,-0.015274
 4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
@@ -652,6 +666,8 @@ Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
 7,5,9267,4578,49.401101,-1.153064
 7,6,9267,4589,49.519801,-0.924529
 7,7,9267,4628,49.940650,-0.114268
+8,Program,Input,Input-bytes
+9,entx,"src/figures/entitle.png",9267
 0,File-bits,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
 1,74136,0.999920,8.248678,0.494726,3.170984,-0.015274
 4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
