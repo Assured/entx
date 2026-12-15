@@ -4,6 +4,17 @@ Compressibility (9267 input bytes)
   Method                           Output (bytes)       Change (bytes)      Change (%)        Ratio
   Byte histogram estimate                 9202.56               -64.44         -0.6954       0.9930
 
+Bit balance by position (9267 input bytes, bit 0 = LSB)
+  Bit                 Ones   Ones (%)    Z-score
+    0                 4627      49.93      -0.14
+    1                 4559      49.20      -1.55
+    2                 4533      48.92      -2.09
+    3                 4582      49.44      -1.07
+    4                 4581      49.43      -1.09
+    5                 4578      49.40      -1.15
+    6                 4589      49.52      -0.92
+    7                 4628      49.94      -0.11
+
 Chi square distribution for 9267 samples is 777.83, and randomly
 would exceed this value less than 0.01 percent of the times.
 
@@ -276,6 +287,17 @@ Compressibility (9267 input bytes)
   Method                           Output (bytes)       Change (bytes)      Change (%)        Ratio
   Byte histogram estimate                 9202.56               -64.44         -0.6954       0.9930
 
+Bit balance by position (9267 input bytes, bit 0 = LSB)
+  Bit                 Ones   Ones (%)    Z-score
+    0                 4627      49.93      -0.14
+    1                 4559      49.20      -1.55
+    2                 4533      48.92      -2.09
+    3                 4582      49.44      -1.07
+    4                 4581      49.43      -1.09
+    5                 4578      49.40      -1.15
+    6                 4589      49.52      -0.92
+    7                 4628      49.94      -0.11
+
 Chi square distribution for 9267 samples is 777.83, and randomly
 would exceed this value less than 0.01 percent of the times.
 
@@ -287,6 +309,17 @@ Entropy = 0.999920 bits per bit.
 Compressibility (9267 input bytes)
   Method                           Output (bytes)       Change (bytes)      Change (%)        Ratio
   Bit histogram estimate                  9266.26                -0.74       -0.008026       0.9999
+
+Bit balance by position (9267 input bytes, bit 0 = LSB)
+  Bit                 Ones   Ones (%)    Z-score
+    0                 4627      49.93      -0.14
+    1                 4559      49.20      -1.55
+    2                 4533      48.92      -2.09
+    3                 4582      49.44      -1.07
+    4                 4581      49.43      -1.09
+    5                 4578      49.40      -1.15
+    6                 4589      49.52      -0.92
+    7                 4628      49.94      -0.11
 
 Chi square distribution for 74136 samples is 8.25, and randomly
 would exceed this value 0.41 percent of the times.
@@ -306,6 +339,17 @@ Compressibility (9267 input bytes)
   Method                           Output (bytes)       Change (bytes)      Change (%)        Ratio
   Bit histogram estimate                  9266.26                -0.74       -0.008026       0.9999
 
+Bit balance by position (9267 input bytes, bit 0 = LSB)
+  Bit                 Ones   Ones (%)    Z-score
+    0                 4627      49.93      -0.14
+    1                 4559      49.20      -1.55
+    2                 4533      48.92      -2.09
+    3                 4582      49.44      -1.07
+    4                 4581      49.43      -1.09
+    5                 4578      49.40      -1.15
+    6                 4589      49.52      -0.92
+    7                 4628      49.94      -0.11
+
 Chi square distribution for 74136 samples is 8.25, and randomly
 would exceed this value 0.41 percent of the times.
 
@@ -316,10 +360,28 @@ Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
 1,9267,7.944368,777.830042,126.729794,3.170984,0.059129
 4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
 5,byte histogram,estimated,9267,9202.56,-64.44,-0.695400,0.993046
+6,Bit,Input-bytes,Ones,Ones-percent,Z-score
+7,0,9267,4627,49.929859,-0.135044
+7,1,9267,4559,49.196072,-1.547807
+7,2,9267,4533,48.915507,-2.087981
+7,3,9267,4582,49.444265,-1.069960
+7,4,9267,4581,49.433474,-1.090736
+7,5,9267,4578,49.401101,-1.153064
+7,6,9267,4589,49.519801,-0.924529
+7,7,9267,4628,49.940650,-0.114268
 0,File-bytes,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
 1,9267,7.944368,777.830042,126.729794,3.170984,0.059129
 4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
 5,byte histogram,estimated,9267,9202.56,-64.44,-0.695400,0.993046
+6,Bit,Input-bytes,Ones,Ones-percent,Z-score
+7,0,9267,4627,49.929859,-0.135044
+7,1,9267,4559,49.196072,-1.547807
+7,2,9267,4533,48.915507,-2.087981
+7,3,9267,4582,49.444265,-1.069960
+7,4,9267,4581,49.433474,-1.090736
+7,5,9267,4578,49.401101,-1.153064
+7,6,9267,4589,49.519801,-0.924529
+7,7,9267,4628,49.940650,-0.114268
 2,Value,Occurrences,Fraction
 3,0,46,0.004964
 3,1,40,0.004316
@@ -581,10 +643,28 @@ Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
 1,74136,0.999920,8.248678,0.494726,3.170984,-0.015274
 4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
 5,bit histogram,estimated,9267,9266.26,-0.74,-0.008026,0.999920
+6,Bit,Input-bytes,Ones,Ones-percent,Z-score
+7,0,9267,4627,49.929859,-0.135044
+7,1,9267,4559,49.196072,-1.547807
+7,2,9267,4533,48.915507,-2.087981
+7,3,9267,4582,49.444265,-1.069960
+7,4,9267,4581,49.433474,-1.090736
+7,5,9267,4578,49.401101,-1.153064
+7,6,9267,4589,49.519801,-0.924529
+7,7,9267,4628,49.940650,-0.114268
 0,File-bits,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
 1,74136,0.999920,8.248678,0.494726,3.170984,-0.015274
 4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
 5,bit histogram,estimated,9267,9266.26,-0.74,-0.008026,0.999920
+6,Bit,Input-bytes,Ones,Ones-percent,Z-score
+7,0,9267,4627,49.929859,-0.135044
+7,1,9267,4559,49.196072,-1.547807
+7,2,9267,4533,48.915507,-2.087981
+7,3,9267,4582,49.444265,-1.069960
+7,4,9267,4581,49.433474,-1.090736
+7,5,9267,4578,49.401101,-1.153064
+7,6,9267,4589,49.519801,-0.924529
+7,7,9267,4628,49.940650,-0.114268
 2,Value,Occurrences,Fraction
 3,0,37459,0.505274
 3,1,36677,0.494726
