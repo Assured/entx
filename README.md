@@ -21,6 +21,13 @@ name, input filename (without its path) or `stdin`, and the number of
 input bytes, even in bit mode. CSV begins with type 8 and type 9
 records and includes the absolute path and filename, or `stdin`.
 
+## Verify the binary checksum
+
+Run `make verify-checksum` to compare `build/entx` with the recorded
+SHA-256 in `entx.sha256`. Run `make -B generate-checksum` to rebuild
+and deliberately update the recorded checksum. Binary checksums can
+differ across platforms, toolchains, and build flags.
+
 ## Build the C library
 
 Run `make library` to build `build/libentx.a`. Include `randtest.h`
