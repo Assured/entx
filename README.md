@@ -77,27 +77,34 @@ compression format's overhead.
 
 #### Compressibility
 
-By default, `ent FILE` reports the histogram estimate. Add `--compress`
-(`ent --compress FILE`) to also measure complete zlib (DEFLATE, default
-level) and bzip2 (BWT, 900 kB blocks) streams. This option can make the
-analysis take substantially longer, especially for large inputs,
-because both compressors process the entire input.
+By default, `ent FILE` reports the histogram estimate next to entropy.
+Use `--zlib` to measure a complete zlib stream (DEFLATE, default level)
+or `--bzip2` to measure a bzip2 stream (BWT, 900 kB blocks). Use both
+flags to compare both methods:
 
-Both compressors receive the original input bytes, including in bit mode.
-Only the output lengths are retained.
+```sh
+ent --zlib --bzip2 FILE
+```
+
+Either option can make the analysis take substantially longer,
+especially for large inputs. Each selected compressor receives the
+original bytes, including in bit mode. Only its output length is retained.
+
 The text report shows a table with input size, estimated or measured output size, and
 signed changes in bytes and percent relative to the input. Positive
 changes mean that the output grew. The compression ratio is output
 bytes divided by input bytes. A ratio below 1 means the output shrank.
+Estimated byte counts are shown to two decimal places. The ratio and
+percentage use the unrounded estimate.
 For an empty input the measured streams still have a size, while
 percent change and compression ratio are unavailable.
 
-CSV adds a type 4 header and a type 5 record for the histogram estimate.
-With `--compress`, the two measured records follow.
+CSV writes a type 4 header and a type 5 histogram estimate after the
+main statistics record. Each selected compressor adds a type 5 record.
 
 ```text
 4,Method,Kind,Input-bytes,Output-bytes,Change-bytes,Change-percent,Compression-ratio
-5,byte histogram,estimated,5,1.451205,-3.548795,-70.975899,0.290241
+5,byte histogram,estimated,5,1.45,-3.55,-70.975899,0.290241
 5,zlib (DEFLATE),measured,5,13,+8,160.000000,2.600000
 5,bzip2 (BWT),measured,5,40,+35,700.000000,8.000000
 ```
