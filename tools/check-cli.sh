@@ -217,3 +217,48 @@ printf 'abcdef' > "$scratch/input,\"quoted"
 "$program" -t "$scratch/input,\"quoted" > "$scratch/quoted.csv"
 grep -Fxq "9,entx,\"$scratch/input,\"\"quoted\",6" "$scratch/quoted.csv"
 printf '%s\n' 'PASS CLI: report header, quoted filenames, and help flags'
+
+# A run that crosses the input buffer boundary also ends at EOF.
+awk 'BEGIN {
+    for (i = 0; i < 4095; i++) printf "AB"
+    for (i = 0; i < 20; i++) printf "Z"
+}' > "$scratch/byte-runs"
+"$program" -t "$scratch/byte-runs" > "$scratch/runs.csv"
+"$program" -bt < "$scratch/byte-runs" > "$scratch/runs-bits.csv"
+grep -Fxq '10,Run-length,Count,Byte-value,Start-offset' "$scratch/runs.csv"
+grep -Fxq '11,20,1,90,8190' "$scratch/runs.csv"
+grep -Fxq '11,20,1,90,8190' "$scratch/runs-bits.csv"
+
+printf 'ABBCCZ' | "$program" > "$scratch/runs-tie.txt"
+grep -Eq '^ +2 +2 +— +—$' "$scratch/runs-tie.txt"
+grep -Fxq '11,NA,0,NA,NA' "$scratch/empty-histogram.csv"
+# More than five distinct lengths exercise eviction and repeated retained lengths.
+awk 'BEGIN {
+    for (run = 1; run <= 13; run++)
+        for (i = 0; i < run; i++) printf "%s", run % 2 ? "A" : "B"
+    printf "ZZZZZZZZZYYYZZZZZZZZZZZZZ"
+}' > "$scratch/longest-runs"
+"$program" -t "$scratch/longest-runs" > "$scratch/longest-runs.csv"
+awk -F, '$1 == 11 {print $2}' "$scratch/longest-runs.csv" > "$scratch/run-lengths"
+awk 'BEGIN { for (i = 13; i >= 9; i--) print i }' > "$scratch/expected-lengths"
+diff "$scratch/expected-lengths" "$scratch/run-lengths"
+grep -Fxq '11,13,2,NA,NA' "$scratch/longest-runs.csv"
+grep -Fxq '11,12,1,66,66' "$scratch/longest-runs.csv"
+grep -Fxq '11,9,2,NA,NA' "$scratch/longest-runs.csv"
+printf '%s\n' 'PASS CLI: five longest byte run lengths, counts, buffer boundaries, and empty input'
+
+"$program" -t --runs 1 "$scratch/longest-runs" > "$scratch/one-run.csv"
+grep -Fxq '11,13,2,NA,NA' "$scratch/one-run.csv"
+test "$(grep -c '^11,' "$scratch/one-run.csv")" -eq 1
+"$program" -t --runs 10 "$scratch/longest-runs" > "$scratch/ten-runs.csv"
+awk -F, '$1 == 11 {print $2}' "$scratch/ten-runs.csv" > "$scratch/run-lengths"
+awk 'BEGIN { for (i = 13; i >= 4; i--) print i }' > "$scratch/expected-lengths"
+diff "$scratch/expected-lengths" "$scratch/run-lengths"
+for invalid in 0 -1 1x 999999999999999999999999999999; do
+    if "$program" --runs "$invalid" /dev/null > "$scratch/invalid.out" 2> "$scratch/invalid.err"; then
+        printf 'FAIL CLI: accepted invalid run limit %s\n' "$invalid" >&2
+        exit 1
+    fi
+    grep -Fxq -e '--runs requires a positive integer in range.' "$scratch/invalid.err"
+done
+printf '%s\n' 'PASS CLI: --runs overrides the default and rejects invalid limits'

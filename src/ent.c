@@ -28,6 +28,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <errno.h>
 #include <string.h>
 #include <math.h>
 #include <unistd.h>
@@ -55,6 +56,8 @@ static void help(void) {
            "Measure compressibility with zlib (DEFLATE).");
     printf("  %-12s  %s\n", "--bzip2",
            "Measure compressibility with bzip2 (BWT).");
+    printf("  %-12s  %s\n", "--runs N",
+           "Show the N longest distinct byte run lengths (default: 5).");
     printf("  %-12s  %s\n", "-h, --help", "Show this help (also -u).");
     puts(
         "\nCompression measurements report size ratios without writing files.");
@@ -72,9 +75,114 @@ static void print_csv_measure(double value) {
     }
 }
 
-// Read each byte once, feeding the histogram, statistics, and the selected compressors.
+enum { DEFAULT_RUN_LENGTH_LIMIT = 5 };
+
+struct run_length {
+    uint64_t length;
+    uint64_t count;
+    uint64_t offset;
+    uint8_t byte;
+};
+
+struct byte_runs {
+    struct run_length *longest;
+    size_t limit;
+    size_t used;
+    uint64_t current_length;
+    uint64_t current_offset;
+    uint8_t current_byte;
+};
+
+// Count a completed run if its length belongs among the largest seen so far.
+static void finish_byte_run(struct byte_runs *runs) {
+    if (runs->current_length == 0) {
+        return;
+    }
+
+    size_t position = 0;
+    while (position < runs->limit && position < runs->used &&
+           runs->longest[position].length > runs->current_length) {
+        position++;
+    }
+    if (position == runs->limit) {
+        return;
+    }
+    if (position < runs->used &&
+        runs->longest[position].length == runs->current_length) {
+        runs->longest[position].count++;
+        return;
+    }
+
+    if (runs->used < runs->limit) {
+        runs->used++;
+    }
+    for (size_t i = runs->used - 1; i > position; i--) {
+        runs->longest[i] = runs->longest[i - 1];
+    }
+    runs->longest[position] = (struct run_length){
+        .length = runs->current_length,
+        .count = 1,
+        .offset = runs->current_offset,
+        .byte = runs->current_byte,
+    };
+}
+
+// Finish the preceding run when the byte value changes.
+static void update_byte_runs(struct byte_runs *runs, uint8_t byte,
+                             uint64_t offset) {
+    if (runs->current_byte == byte) {
+        runs->current_length++;
+    } else {
+        finish_byte_run(runs);
+        runs->current_byte = byte;
+        runs->current_length = 1;
+        runs->current_offset = offset;
+    }
+}
+
+// Report each retained length and identify runs that occur only once.
+static void print_byte_runs(const struct byte_runs *runs, bool terse) {
+    if (terse) {
+        puts("10,Run-length,Count,Byte-value,Start-offset");
+        if (runs->used == 0) {
+            puts("11,NA,0,NA,NA");
+        }
+    } else {
+        puts("\nLongest byte runs");
+        if (runs->used == 0) {
+            puts("  Unavailable (no bytes).");
+        } else {
+            printf("  %14s %20s %6s %20s\n", "Length (bytes)", "Count", "Byte",
+                   "Start offset");
+        }
+    }
+
+    for (size_t i = 0; i < runs->used; i++) {
+        const struct run_length *entry = &runs->longest[i];
+        if (terse) {
+            printf("11,%" PRIu64 ",%" PRIu64, entry->length, entry->count);
+            if (entry->count == 1) {
+                printf(",%u,%" PRIu64 "\n", (unsigned int)entry->byte,
+                       entry->offset);
+            } else {
+                puts(",NA,NA");
+            }
+        } else {
+            printf("  %14" PRIu64 " %20" PRIu64, entry->length, entry->count);
+            if (entry->count == 1) {
+                printf("   0x%02X %20" PRIu64 "\n", (unsigned int)entry->byte,
+                       entry->offset);
+            } else {
+                printf(" %6s %20s\n", "—", "—");
+            }
+        }
+    }
+}
+
+// Read each byte once, feeding the histogram, run counter, statistics, and selected compressors.
 static bool read_input(FILE *fp, bool binary, uint64_t *totalc,
-                       uint64_t ccount[256], struct compression *compression) {
+                       uint64_t ccount[256], struct byte_runs *runs,
+                       struct compression *compression) {
     uint8_t input[8192];
     const uint8_t samples_per_byte = binary ? 8 : 1;
     for (;;) {
@@ -90,6 +198,7 @@ static bool read_input(FILE *fp, bool binary, uint64_t *totalc,
             fprintf(stderr, "Input exceeds the sample counter range.\n");
             return false;
         }
+        const uint64_t bytes_before = *totalc / samples_per_byte;
         *totalc += length * samples_per_byte;
         for (size_t offset = 0; offset < length; offset++) {
             const size_t index = input[offset];
@@ -98,6 +207,7 @@ static bool read_input(FILE *fp, bool binary, uint64_t *totalc,
                 return false;
             }
             ccount[index]++;
+            update_byte_runs(runs, input[offset], bytes_before + offset);
         }
         rt_add(input, length);
         if (compression != NULL &&
@@ -268,6 +378,23 @@ static void print_report_header(const char *source, uint64_t bytes_read,
     }
 }
 
+// Parse the positive number of lengths and reject sizes that cannot be allocated.
+static bool parse_run_limit(const char *argument, size_t *limit) {
+    if (*argument == '\0' || argument[strspn(argument, "0123456789")] != '\0') {
+        return false;
+    }
+
+    errno = 0;
+    const uintmax_t value = strtoumax(argument, NULL, 10);
+    if (errno == ERANGE || value == 0 ||
+        value > SIZE_MAX / sizeof(struct run_length)) {
+        return false;
+    }
+
+    *limit = (size_t)value;
+    return true;
+}
+
 /*  Main program  */
 
 int main(int argc, char *argv[]) {
@@ -283,11 +410,13 @@ int main(int argc, char *argv[]) {
     bool terse = false;  // Print CSV.
     bool enable_zlib = false;
     bool enable_bzip2 = false;
-    enum { OPT_ZLIB = 256, OPT_BZIP2 };
+    size_t run_limit = DEFAULT_RUN_LENGTH_LIMIT;
+    enum { OPT_ZLIB = 256, OPT_BZIP2, OPT_RUNS };
     static const struct option options[] = {
         {"help", no_argument, NULL, 'h'},
         {"zlib", no_argument, NULL, OPT_ZLIB},
         {"bzip2", no_argument, NULL, OPT_BZIP2},
+        {"runs", required_argument, NULL, OPT_RUNS},
         {0, 0, NULL, 0},
     };
 
@@ -315,6 +444,14 @@ int main(int argc, char *argv[]) {
 
         case OPT_BZIP2:
             enable_bzip2 = true;
+            break;
+
+        case OPT_RUNS:
+            if (!parse_run_limit(optarg, &run_limit)) {
+                fprintf(stderr,
+                        "--runs requires a positive integer in range.\n");
+                return 2;
+            }
             break;
 
         case '?':
@@ -348,28 +485,43 @@ int main(int argc, char *argv[]) {
     memset(ccount, 0, sizeof ccount);
     rt_init(binary);
 
+    struct byte_runs runs = {
+        .longest = calloc(run_limit, sizeof *runs.longest),
+        .limit = run_limit,
+    };
+    if (runs.longest == NULL) {
+        perror("Unable to allocate byte run table");
+        fclose(fp);
+        return 2;
+    }
+
     struct compression compression = {0};
     const bool compress = enable_zlib || enable_bzip2;
     if (compress &&
         !compression_init(&compression, enable_zlib, enable_bzip2)) {
         fprintf(stderr, "Unable to initialize compression.\n");
+        free(runs.longest);
         fclose(fp);
         return 2;
     }
-    const bool read_ok =
-        read_input(fp, binary, &totalc, ccount, compress ? &compression : NULL);
+    const bool read_ok = read_input(fp, binary, &totalc, ccount, &runs,
+                                    compress ? &compression : NULL);
     fclose(fp);
     if (compress) {
         const bool finished = read_ok && compression_finish(&compression);
         compression_destroy(&compression);
         if (read_ok && !finished) {
             fprintf(stderr, "Unable to finish compression.\n");
+            free(runs.longest);
             return 2;
         }
     }
     if (!read_ok) {
+        free(runs.longest);
         return 2;
     }
+
+    finish_byte_run(&runs);
 
     /* Complete calculation and return sequence metrics */
 
@@ -399,6 +551,7 @@ int main(int argc, char *argv[]) {
         absolute_path = realpath(source, NULL);
         if (absolute_path == NULL) {
             perror("Unable to resolve input path");
+            free(runs.longest);
             return 2;
         }
     }
@@ -420,6 +573,7 @@ int main(int argc, char *argv[]) {
         print_compression(bytes_read, ent, binary,
                           compress ? &compression : NULL, terse);
         print_bit_balance(ones, bytes_read, terse);
+        print_byte_runs(&runs, terse);
     }
 
     /* Print bin counts if requested */
@@ -466,6 +620,7 @@ int main(int argc, char *argv[]) {
         print_compression(bytes_read, ent, binary,
                           compress ? &compression : NULL, terse);
         print_bit_balance(ones, bytes_read, terse);
+        print_byte_runs(&runs, terse);
         putchar('\n');
 
         if (totalc == 0) {
@@ -522,5 +677,6 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    free(runs.longest);
     return 0;
 }

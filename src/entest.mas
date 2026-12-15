@@ -17,6 +17,13 @@ Bit balance by position (9267 input bytes, bit 0 = LSB)
     6                 4589      49.52      -0.92
     7                 4628      49.94      -0.11
 
+Longest byte runs
+  Length (bytes)                Count   Byte         Start offset
+               4                    1   0x00                 9255
+               3                   39    —                  —
+               2                  176    —                  —
+               1                 8794    —                  —
+
 Chi square distribution for 9267 samples is 777.83, and randomly
 would exceed this value less than 0.01 percent of the times.
 
@@ -302,6 +309,13 @@ Bit balance by position (9267 input bytes, bit 0 = LSB)
     6                 4589      49.52      -0.92
     7                 4628      49.94      -0.11
 
+Longest byte runs
+  Length (bytes)                Count   Byte         Start offset
+               4                    1   0x00                 9255
+               3                   39    —                  —
+               2                  176    —                  —
+               1                 8794    —                  —
+
 Chi square distribution for 9267 samples is 777.83, and randomly
 would exceed this value less than 0.01 percent of the times.
 
@@ -326,6 +340,13 @@ Bit balance by position (9267 input bytes, bit 0 = LSB)
     5                 4578      49.40      -1.15
     6                 4589      49.52      -0.92
     7                 4628      49.94      -0.11
+
+Longest byte runs
+  Length (bytes)                Count   Byte         Start offset
+               4                    1   0x00                 9255
+               3                   39    —                  —
+               2                  176    —                  —
+               1                 8794    —                  —
 
 Chi square distribution for 74136 samples is 8.25, and randomly
 would exceed this value 0.41 percent of the times.
@@ -358,6 +379,13 @@ Bit balance by position (9267 input bytes, bit 0 = LSB)
     6                 4589      49.52      -0.92
     7                 4628      49.94      -0.11
 
+Longest byte runs
+  Length (bytes)                Count   Byte         Start offset
+               4                    1   0x00                 9255
+               3                   39    —                  —
+               2                  176    —                  —
+               1                 8794    —                  —
+
 Chi square distribution for 74136 samples is 8.25, and randomly
 would exceed this value 0.41 percent of the times.
 
@@ -379,6 +407,11 @@ Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
 7,5,9267,4578,49.401101,-1.153064
 7,6,9267,4589,49.519801,-0.924529
 7,7,9267,4628,49.940650,-0.114268
+10,Run-length,Count,Byte-value,Start-offset
+11,4,1,0,9255
+11,3,39,NA,NA
+11,2,176,NA,NA
+11,1,8794,NA,NA
 8,Program,Input,Input-bytes
 9,entx,"src/figures/entitle.png",9267
 0,File-bytes,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
@@ -394,6 +427,11 @@ Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
 7,5,9267,4578,49.401101,-1.153064
 7,6,9267,4589,49.519801,-0.924529
 7,7,9267,4628,49.940650,-0.114268
+10,Run-length,Count,Byte-value,Start-offset
+11,4,1,0,9255
+11,3,39,NA,NA
+11,2,176,NA,NA
+11,1,8794,NA,NA
 2,Value,Occurrences,Fraction
 3,0,46,0.004964
 3,1,40,0.004316
@@ -666,6 +704,11 @@ Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
 7,5,9267,4578,49.401101,-1.153064
 7,6,9267,4589,49.519801,-0.924529
 7,7,9267,4628,49.940650,-0.114268
+10,Run-length,Count,Byte-value,Start-offset
+11,4,1,0,9255
+11,3,39,NA,NA
+11,2,176,NA,NA
+11,1,8794,NA,NA
 8,Program,Input,Input-bytes
 9,entx,"src/figures/entitle.png",9267
 0,File-bits,Entropy,Chi-square,Mean,Monte-Carlo-Pi,Serial-Correlation
@@ -681,6 +724,11 @@ Serial correlation coefficient is -0.015274 (totally uncorrelated = 0.0).
 7,5,9267,4578,49.401101,-1.153064
 7,6,9267,4589,49.519801,-0.924529
 7,7,9267,4628,49.940650,-0.114268
+10,Run-length,Count,Byte-value,Start-offset
+11,4,1,0,9255
+11,3,39,NA,NA
+11,2,176,NA,NA
+11,1,8794,NA,NA
 2,Value,Occurrences,Fraction
 3,0,37459,0.505274
 3,1,36677,0.494726

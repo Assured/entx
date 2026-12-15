@@ -127,7 +127,7 @@ information density of a file is of interest.
 
 <h3>SYNOPSIS</h3>
 
-     <b>entx</b> [ <b>-b -c -t -h --help --zlib --bzip2</b> ] [ <i>infile</i> ]
+     <b>entx</b> [ <b>-b -c -t -h --help --zlib --bzip2 --runs <i>N</i></b> ] [ <i>infile</i> ]
 
 <h3>DESCRIPTION</h3>
 
@@ -293,6 +293,8 @@ The values calculated are as follows:
                by any programming language.  See
                <a href="#Terse">Terse Mode Output Format</a>
                below for additional details.</dd>
+
+<dt><b>--runs <i>N</i></b></dt>  <dd>Show up to <i>N</i> distinct byte run lengths, longest first. The default is five.</dd>
 
 <dt><b>-h, --help</b></dt>  <dd>Show the available options. <b>-u</b> also works.</dd>
 </dl>
