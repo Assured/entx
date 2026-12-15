@@ -1,7 +1,7 @@
 
 #   Unix make file for random test program
 
-VERSION = 1.4
+VERSION = 0.1.0
 
 CC = gcc
 CFLAGS = -O3 -std=c99 -Wall -Wextra -Wpedantic
