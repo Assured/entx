@@ -12,7 +12,7 @@ PROGRAM = $(BUILD_DIR)/entx
 LIBRARY = $(BUILD_DIR)/libentx.a
 NUMERIC_TEST = $(BUILD_DIR)/check-numeric
 LIBRARY_OBJECT_NAMES = randtest.o chisq.o
-OBJECT_NAMES = ent.o compression.o $(LIBRARY_OBJECT_NAMES)
+OBJECT_NAMES = ent.o compression.o byte_image.o $(LIBRARY_OBJECT_NAMES)
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(OBJECT_NAMES))
 SOURCES = $(addprefix src/,$(OBJECT_NAMES:.o=.c))
 
@@ -33,8 +33,8 @@ library: $(LIBRARY)
 $(LIBRARY): $(addprefix $(BUILD_DIR)/,$(LIBRARY_OBJECT_NAMES))
 	$(AR) rcs $@ $^
 
-$(PROGRAM): $(BUILD_DIR)/ent.o $(BUILD_DIR)/compression.o $(LIBRARY)
-	cd $(BUILD_DIR) && $(CC) $(CFLAGS) ent.o compression.o libentx.a -o entx -lm -lz -lbz2
+$(PROGRAM): $(addprefix $(BUILD_DIR)/,ent.o compression.o byte_image.o) $(LIBRARY)
+	cd $(BUILD_DIR) && $(CC) $(CFLAGS) ent.o compression.o byte_image.o libentx.a -o entx -lm -lz -lbz2
 
 $(BUILD_DIR)/%.o: src/%.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c -o $@ $<
@@ -45,8 +45,11 @@ $(BUILD_DIR):
 $(BUILD_DIR)/ent.o $(addprefix $(BUILD_DIR)/,$(LIBRARY_OBJECT_NAMES)): src/randtest.h
 $(BUILD_DIR)/ent.o $(BUILD_DIR)/compression.o: src/compression.h
 
+$(BUILD_DIR)/ent.o $(BUILD_DIR)/byte_image.o: src/byte_image.h
+
 DISTFILES = Makefile LICENSE.md README.md entx.sha256 src/ent.c src/ent.html src/entest.mas \
 		src/randtest.c src/randtest.h src/compression.c src/compression.h \
+		src/byte_image.c src/byte_image.h \
 		tools/check-cli.sh tools/check-numeric.c tools/generate-testdata.py \
 		tools/check-testdata.py docs/reference-testdata.md \
 		src/chisq.c src/figures

@@ -34,6 +34,7 @@
 #include <unistd.h>
 #include <getopt.h>
 
+#include "byte_image.h"
 #include "compression.h"
 #include "randtest.h"
 
@@ -52,6 +53,10 @@ static void help(void) {
     printf("  %-12s  %s\n", "-b", "Treat input as a stream of bits.");
     printf("  %-12s  %s\n", "-c", "Print occurrence counts.");
     printf("  %-12s  %s\n", "-t", "Report results in CSV format.");
+    printf("  %-12s  %s\n", "--markdown", "Report results in Markdown.");
+    printf("  %-12s  %s\n", "--image FILE",
+           "Write a grayscale PNG of up to the first 65536 input bytes.");
+    printf("  %-12s  %s\n", "", "256 pixels wide, padded with black.");
     printf("  %-12s  %s\n", "--zlib",
            "Measure compressibility with zlib (DEFLATE).");
     printf("  %-12s  %s\n", "--bzip2",
@@ -182,7 +187,8 @@ static void print_byte_runs(const struct byte_runs *runs, bool terse) {
 // Read each byte once, feeding the histogram, run counter, statistics, and selected compressors.
 static bool read_input(FILE *fp, bool binary, uint64_t *totalc,
                        uint64_t ccount[256], struct byte_runs *runs,
-                       struct compression *compression) {
+                       struct compression *compression,
+                       struct byte_image *image) {
     uint8_t input[8192];
     const uint8_t samples_per_byte = binary ? 8 : 1;
     for (;;) {
@@ -210,6 +216,9 @@ static bool read_input(FILE *fp, bool binary, uint64_t *totalc,
             update_byte_runs(runs, input[offset], bytes_before + offset);
         }
         rt_add(input, length);
+        if (image != NULL) {
+            byte_image_add(image, input, length);
+        }
         if (compression != NULL &&
             !compression_update(compression, input, length)) {
             fprintf(stderr, "Unable to compress input.\n");
@@ -378,6 +387,42 @@ static void print_report_header(const char *source, uint64_t bytes_read,
     }
 }
 
+// Start a fenced text section with a single-line input name.
+static void print_markdown_header(const char *source, uint64_t bytes_read) {
+    const char *separator = strrchr(source, '/');
+    const char *name = separator == NULL ? source : separator + 1;
+    puts("# entx report\n");
+    puts("```text");
+    printf("Input: ");
+    for (const char *character = name; *character != '\0'; character++) {
+        const uint8_t byte = (uint8_t)*character;
+        putchar(byte < 32 || byte == 127 ? '?' : byte);
+    }
+    printf("\nSize: %" PRIu64 " %s\n```\n",
+           bytes_read, bytes_read == 1 ? "byte" : "bytes");
+}
+
+// Link the PNG using its supplied path, with Markdown URL delimiters escaped.
+static void print_markdown_image(const char *path, uint64_t bytes_read) {
+    const uint64_t capacity = BYTE_IMAGE_WIDTH * BYTE_IMAGE_ROWS;
+    const uint64_t pixels = bytes_read < capacity ? bytes_read : capacity;
+    puts("\n## Byte image\n");
+    printf("![Grayscale byte image](");
+    for (const char *character = path; *character != '\0'; character++) {
+        const uint8_t byte = (uint8_t)*character;
+        if ((byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z') ||
+            (byte >= '0' && byte <= '9') ||
+            strchr("-._~/", byte) != NULL) {
+            putchar(byte);
+        } else {
+            printf("%%%02X", (unsigned int)byte);
+        }
+    }
+    printf(")\n\nFirst %" PRIu64 " of %" PRIu64
+           " input bytes, %d pixels per row. Unused pixels are black.\n",
+           pixels, bytes_read, BYTE_IMAGE_WIDTH);
+}
+
 // Parse the positive number of lengths and reject sizes that cannot be allocated.
 static bool parse_run_limit(const char *argument, size_t *limit) {
     if (*argument == '\0' || argument[strspn(argument, "0123456789")] != '\0') {
@@ -408,15 +453,19 @@ int main(int argc, char *argv[]) {
     bool counts = false; // Print character counts.
     bool binary = false; // Treat input as a bitstream.
     bool terse = false;  // Print CSV.
+    bool markdown = false;
+    const char *image_path = NULL;
     bool enable_zlib = false;
     bool enable_bzip2 = false;
     size_t run_limit = DEFAULT_RUN_LENGTH_LIMIT;
-    enum { OPT_ZLIB = 256, OPT_BZIP2, OPT_RUNS };
+    enum { OPT_ZLIB = 256, OPT_BZIP2, OPT_RUNS, OPT_MARKDOWN, OPT_IMAGE };
     static const struct option options[] = {
         {"help", no_argument, NULL, 'h'},
         {"zlib", no_argument, NULL, OPT_ZLIB},
         {"bzip2", no_argument, NULL, OPT_BZIP2},
         {"runs", required_argument, NULL, OPT_RUNS},
+        {"markdown", no_argument, NULL, OPT_MARKDOWN},
+        {"image", required_argument, NULL, OPT_IMAGE},
         {0, 0, NULL, 0},
     };
 
@@ -446,6 +495,14 @@ int main(int argc, char *argv[]) {
             enable_bzip2 = true;
             break;
 
+        case OPT_MARKDOWN:
+            markdown = true;
+            break;
+
+        case OPT_IMAGE:
+            image_path = optarg;
+            break;
+
         case OPT_RUNS:
             if (!parse_run_limit(optarg, &run_limit)) {
                 fprintf(stderr,
@@ -466,6 +523,10 @@ int main(int argc, char *argv[]) {
             help();
             return 0;
         }
+    }
+    if (markdown && terse) {
+        fprintf(stderr, "--markdown and -t cannot be used together.\n");
+        return 2;
     }
     if (optind < argc) {
         if (optind != (argc - 1)) {
@@ -504,19 +565,41 @@ int main(int argc, char *argv[]) {
         fclose(fp);
         return 2;
     }
+    struct byte_image *image = NULL;
+    if (image_path != NULL) {
+        image = calloc(1, sizeof *image);
+        if (image == NULL) {
+            perror("Unable to allocate byte image");
+            if (compress) {
+                compression_destroy(&compression);
+            }
+            free(runs.longest);
+            fclose(fp);
+            return 2;
+        }
+    }
     const bool read_ok = read_input(fp, binary, &totalc, ccount, &runs,
-                                    compress ? &compression : NULL);
+                                    compress ? &compression : NULL, image);
     fclose(fp);
     if (compress) {
         const bool finished = read_ok && compression_finish(&compression);
         compression_destroy(&compression);
         if (read_ok && !finished) {
             fprintf(stderr, "Unable to finish compression.\n");
+            free(image);
             free(runs.longest);
             return 2;
         }
     }
-    if (!read_ok) {
+    bool image_ok = true;
+    if (read_ok && image != NULL) {
+        image_ok = byte_image_write(image, image_path);
+        if (!image_ok) {
+            perror(image_path);
+        }
+    }
+    free(image);
+    if (!read_ok || !image_ok) {
         free(runs.longest);
         return 2;
     }
@@ -555,8 +638,12 @@ int main(int argc, char *argv[]) {
             return 2;
         }
     }
-    print_report_header(absolute_path == NULL ? source : absolute_path,
-                        bytes_read, terse);
+    if (markdown) {
+        print_markdown_header(source, bytes_read);
+    } else {
+        print_report_header(absolute_path == NULL ? source : absolute_path,
+                            bytes_read, terse);
+    }
     free(absolute_path);
 
     if (terse) {
@@ -579,6 +666,9 @@ int main(int argc, char *argv[]) {
     /* Print bin counts if requested */
 
     if (counts) {
+        if (markdown) {
+            puts("\n## Occurrence counts\n\n```text");
+        }
         if (terse) {
             printf("2,Value,Occurrences,Fraction\n");
         } else {
@@ -609,19 +699,28 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    if (markdown && counts) {
+        puts("```");
+    }
+
     /* Print calculated results */
 
     if (!terse) {
+        if (markdown) {
+            puts("\n## Statistics\n\n```text");
+        }
         if (totalc == 0) {
             puts("Entropy: unavailable (no samples).");
         } else {
             printf("Entropy = %f bits per %s.\n", ent, samp);
         }
-        print_compression(bytes_read, ent, binary,
-                          compress ? &compression : NULL, terse);
-        print_bit_balance(ones, bytes_read, terse);
-        print_byte_runs(&runs, terse);
-        putchar('\n');
+        if (!markdown) {
+            print_compression(bytes_read, ent, binary,
+                              compress ? &compression : NULL, terse);
+            print_bit_balance(ones, bytes_read, terse);
+            print_byte_runs(&runs, terse);
+            putchar('\n');
+        }
 
         if (totalc == 0) {
             puts("Chi square: unavailable (no samples).");
@@ -677,6 +776,24 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    if (markdown) {
+        puts("```\n\n## Compressibility\n\n```text");
+        print_compression(bytes_read, ent, binary,
+                          compress ? &compression : NULL, false);
+        puts("```\n\n## Bit balance and byte runs\n\n```text");
+        print_bit_balance(ones, bytes_read, false);
+        print_byte_runs(&runs, false);
+        puts("```");
+    }
     free(runs.longest);
+    if (markdown) {
+        if (image_path != NULL) {
+            print_markdown_image(image_path, bytes_read);
+        }
+        if (fflush(stdout) != 0 || ferror(stdout)) {
+            perror("Unable to write Markdown report");
+            return 2;
+        }
+    }
     return 0;
 }
