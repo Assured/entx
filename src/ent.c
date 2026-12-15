@@ -91,20 +91,12 @@ static bool read_input(FILE *fp, bool binary, uint64_t *totalc,
         }
         *totalc += length * samples_per_byte;
         for (size_t offset = 0; offset < length; offset++) {
-            uint8_t byte = input[offset];
-            if (binary) {
-                for (uint8_t bit = 0; bit < 8; bit++) {
-                    ccount[byte & 1]++;
-                    byte >>= 1;
-                }
-            } else {
-                const size_t index = byte;
-                if (index >= 256) {
-                    fprintf(stderr, "Input value outside byte histogram.\n");
-                    return false;
-                }
-                ccount[index]++;
+            const size_t index = input[offset];
+            if (index >= 256) {
+                fprintf(stderr, "Input value outside byte histogram.\n");
+                return false;
             }
+            ccount[index]++;
         }
         rt_add(input, length);
         if (compression != NULL &&
@@ -203,11 +195,62 @@ static void print_compression(uint64_t input_bytes, double entropy, bool binary,
     }
 }
 
+enum { BIT_POSITIONS = 8 };
+
+// Count ones at each bit position from the raw-byte histogram.
+static void count_bits(const uint64_t byte_counts[256],
+                       uint64_t ones[BIT_POSITIONS]) {
+    for (size_t value = 0; value < 256; value++) {
+        for (size_t bit = 0; bit < BIT_POSITIONS; bit++) {
+            if ((value & (1U << bit)) != 0) {
+                ones[bit] += byte_counts[value];
+            }
+        }
+    }
+}
+
+// Report bit frequencies and standardized deviations from a fair bit source.
+static void print_bit_balance(const uint64_t ones[BIT_POSITIONS],
+                              uint64_t bytes_read, bool terse) {
+    if (terse) {
+        puts("6,Bit,Input-bytes,Ones,Ones-percent,Z-score");
+    } else {
+        printf("\nBit balance by position (%" PRIu64
+               " input bytes, bit 0 = LSB)\n",
+               bytes_read);
+        printf("  %3s %20s %10s %10s\n", "Bit", "Ones", "Ones (%)", "Z-score");
+    }
+
+    const double scale = sqrt((double)bytes_read);
+    for (size_t bit = 0; bit < BIT_POSITIONS; bit++) {
+        const uint64_t zeros = bytes_read - ones[bit];
+        const double difference = ones[bit] >= zeros
+                                      ? (double)(ones[bit] - zeros)
+                                      : -(double)(zeros - ones[bit]);
+        const double percent =
+            bytes_read == 0 ? NAN : 100.0 * ((double)ones[bit] / bytes_read);
+        const double z_score = bytes_read == 0 ? NAN : difference / scale;
+
+        if (terse) {
+            printf("7,%zu,%" PRIu64 ",%" PRIu64, bit, bytes_read, ones[bit]);
+            print_csv_measure(percent);
+            print_csv_measure(z_score);
+            putchar('\n');
+        } else if (bytes_read == 0) {
+            printf("  %3zu %20" PRIu64 " %10s %10s\n", bit, ones[bit], "NA",
+                   "NA");
+        } else {
+            printf("  %3zu %20" PRIu64 " %10.2f %+10.2f\n", bit, ones[bit],
+                   percent, z_score);
+        }
+    }
+}
+
 /*  Main program  */
 
 int main(int argc, char *argv[]) {
     int opt;              // getopt returns an option character or -1.
-    uint64_t ccount[256]; // Occurrences per byte or bit value.
+    uint64_t ccount[256]; // Occurrences per raw byte value.
     uint64_t totalc = 0;  // Total bytes or bits counted.
     const char *samp;
     double montepi, scc, ent, mean, chisq;
@@ -307,6 +350,17 @@ int main(int argc, char *argv[]) {
     rt_end(&ent, &chisq, &mean, &montepi, &scc);
 
     const uint64_t bytes_read = binary ? totalc / 8 : totalc;
+    uint64_t ones[BIT_POSITIONS] = {0};
+    count_bits(ccount, ones);
+    if (binary) {
+        uint64_t bit_ones = 0;
+        for (size_t bit = 0; bit < BIT_POSITIONS; bit++) {
+            bit_ones += ones[bit];
+        }
+        ccount[0] = totalc - bit_ones;
+        ccount[1] = bit_ones;
+    }
+
     if (isnan(montepi)) {
         fprintf(stderr,
                 "Input too short: read %" PRIu64 " %s. "
@@ -327,6 +381,7 @@ int main(int argc, char *argv[]) {
         putchar('\n');
         print_compression(bytes_read, ent, binary,
                           compress ? &compression : NULL, terse);
+        print_bit_balance(ones, bytes_read, terse);
     }
 
     /* Print bin counts if requested */
@@ -372,6 +427,7 @@ int main(int argc, char *argv[]) {
         }
         print_compression(bytes_read, ent, binary,
                           compress ? &compression : NULL, terse);
+        print_bit_balance(ones, bytes_read, terse);
         putchar('\n');
 
         if (totalc == 0) {

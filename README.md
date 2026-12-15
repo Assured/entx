@@ -109,6 +109,18 @@ main statistics record. Each selected compressor adds a type 5 record.
 5,bzip2 (BWT),measured,5,40,+35,700.000000,8.000000
 ```
 
+#### Bit balance by position
+
+The report shows the number and percentage of ones at each bit position
+in the original bytes. Bit 0 is the least significant bit. The z-score
+is `(ones - zeros) / sqrt(input bytes)` and measures the deviation from
+50% in standard deviations under an independent, fair-bit model. For
+empty input the percentage and z-score are `NA`.
+
+The same per-position report is available in both byte and bit mode.
+CSV uses a type 6 header and eight type 7 records after the
+compressibility records.
+
 #### Chi-square Test
 The chi-square test is the most commonly used test for the randomness
 of data, and is extremely sensitive to errors in pseudorandom sequence

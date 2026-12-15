@@ -173,3 +173,25 @@ grep -Eq '^  Byte histogram estimate +2048[.]00 +-14336[.]00 +-87[.]5 +0[.]1250$
 grep -Eq '^  zlib [(]DEFLATE[)] +[0-9]+ +-[0-9]+ +-[0-9]+[.][0-9]{6} +[0-9]+[.][0-9]{6}$' "$scratch/compression.txt"
 grep -Eq '^  bzip2 [(]BWT[)] +[0-9]+ +-[0-9]+ +-[0-9]+[.][0-9]{6} +[0-9]+[.][0-9]{6}$' "$scratch/compression.txt"
 printf '%s\n' 'PASS CLI: histogram estimate and optional zlib/bzip2 metrics'
+
+# A fixed high bit and a balanced low bit exercise both ends of bit numbering.
+printf '\200\201\200\201' > "$scratch/bit-balance"
+"$program" -t "$scratch/bit-balance" > "$scratch/balance-byte" 2> "$scratch/balance.err"
+"$program" -bt < "$scratch/bit-balance" > "$scratch/balance-bit" 2> "$scratch/balance-bit.err"
+grep '^[67],' "$scratch/balance-byte" > "$scratch/balance-actual"
+grep '^[67],' "$scratch/balance-bit" > "$scratch/balance-bit-actual"
+diff "$scratch/balance-actual" "$scratch/balance-bit-actual"
+cat > "$scratch/balance-expected" <<'BALANCE'
+6,Bit,Input-bytes,Ones,Ones-percent,Z-score
+7,0,4,2,50.000000,0.000000
+7,1,4,0,0.000000,-2.000000
+7,2,4,0,0.000000,-2.000000
+7,3,4,0,0.000000,-2.000000
+7,4,4,0,0.000000,-2.000000
+7,5,4,0,0.000000,-2.000000
+7,6,4,0,0.000000,-2.000000
+7,7,4,4,100.000000,2.000000
+BALANCE
+diff "$scratch/balance-expected" "$scratch/balance-actual"
+test "$(grep -Ec '^7,[0-7],0,0,NA,NA$' "$scratch/empty-histogram.csv")" -eq 8
+printf '%s\n' 'PASS CLI: bit balance by position in byte and bit mode'
